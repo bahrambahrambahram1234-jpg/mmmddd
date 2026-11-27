@@ -410,7 +410,7 @@ COUNTRIES = {
     "be": {"name": "Belgium",       "flag": "🇧🇪"},
 }
 
-MAX_NODES = 17
+MAX_NODES = 19
 
 NODE_SETTINGS_KEYS = (
     "panel_role",
