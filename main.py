@@ -408,6 +408,7 @@ COUNTRIES = {
     "ir": {"name": "Iran",          "flag": "🇮🇷"},
     "br": {"name": "Brazil",        "flag": "🇧🇷"},
     "be": {"name": "Belgium",       "flag": "🇧🇪"},
+    "il": {"name": "Israel",        "flag": "🇮🇱"},
 }
 
 MAX_NODES = 19
@@ -4868,6 +4869,8 @@ body[dir="rtl"]{direction:rtl;text-align:right}
                 <option value="15">15 - 🇦🇪 UAE</option>
                 <option value="16">16 - 🇰🇷 South Korea</option>
                 <option value="17">17 - 🇧🇷 Brazil</option>
+                <option value="18">18 - 🇹🇷 Turkey</option>
+                <option value="19">19 - 🇮🇱 Israel</option>
               </select>
               <div style="font-size:10px;color:var(--text3);margin-top:4px">توی پنل Master، توی کدوم اسلات قرار داری؟</div>
             </div>
