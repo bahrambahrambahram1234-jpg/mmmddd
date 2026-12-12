@@ -4131,12 +4131,13 @@ PANEL_HTML = r"""<!DOCTYPE html>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{
-  --gold:#3b82f6;--gold2:#60a5fa;--gold3:#2563eb;--gold-dim:rgba(59,130,246,0.18);
-  --black:#060b16;--black2:#0a1220;--black3:#111b2e;
-  --surface:rgba(12,22,42,0.65);--surface2:rgba(18,32,58,0.55);--surface3:rgba(28,45,75,0.5);
-  --border:rgba(96,165,250,0.18);--border2:rgba(96,165,250,0.35);
-  --text:rgba(255,255,255,0.94);--text2:rgba(147,197,253,0.85);--text3:rgba(255,255,255,0.42);
-  --gold-glow:0 0 28px rgba(59,130,246,0.35);
+  --gold:#c4a3ff;--gold2:#e1caff;--gold3:#8b5cf6;--gold-dim:rgba(139,92,246,0.16);
+  --black:#08080a;--black2:#101013;--black3:#17171b;
+  --surface:rgba(17,17,20,0.88);--surface2:rgba(22,22,26,0.86);--surface3:#1c1c21;
+  --border:rgba(255,255,255,0.09);--border2:rgba(255,255,255,0.17);
+  --text:#f5f4f7;--text2:#d2cdd9;--text3:#a29eaa;
+  --gold-glow:0 8px 28px rgba(139,92,246,0.19);
+  --meter-cpu:#34d399;--meter-ram:#c4a3ff;
   --green:#4ade80;--green-dim:rgba(74,222,128,0.12);
   --red:#f87171;--red-dim:rgba(248,113,113,0.12);
   --yellow:#fbbf24;
@@ -4153,6 +4154,7 @@ body.light-mode{
   --green:#16A34A;--green-dim:rgba(22,163,74,0.1);
   --red:#DC2626;--red-dim:rgba(220,38,38,0.1);
   --yellow:#CA8A04;
+  --meter-cpu:#4ade80;--meter-ram:#fbbf24;
 }
 html,body{height:100%;background:var(--black);transition:background .3s,color .3s}
 body{font-family:'Inter','Vazirmatn',sans-serif;color:var(--text);display:flex;min-height:100vh;overflow-x:hidden}
@@ -4541,6 +4543,65 @@ body[dir="rtl"]{direction:rtl;text-align:right}
   .fl{font-size:11px;margin-bottom:6px}
 }
 @media(max-width:460px){.stats-row{grid-template-columns:1fr;gap:14px}}
+
+/* Obsidian theme: neutral surfaces with violet and emerald light. */
+body:not(.light-mode){color-scheme:dark}
+body:not(.light-mode)::-webkit-scrollbar-thumb,
+body:not(.light-mode) ::-webkit-scrollbar-thumb{background:rgba(196,163,255,.25)}
+body:not(.light-mode) .bg-fixed{
+  background:radial-gradient(ellipse at 0% 0%,rgba(76,29,149,.13),transparent 48%),
+             radial-gradient(ellipse at 100% 100%,rgba(8,90,63,.12),transparent 48%),#08080a;
+}
+body:not(.light-mode) .bg-fixed::before{
+  background:radial-gradient(circle,rgba(129,55,224,.49),rgba(92,31,155,.16) 44%,transparent 72%);
+}
+body:not(.light-mode) .bg-fixed::after{
+  background:radial-gradient(circle,rgba(8,179,120,.37),rgba(5,110,75,.13) 45%,transparent 72%);
+}
+body:not(.light-mode) .grid-fixed{
+  opacity:.23;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
+}
+body:not(.light-mode) .panel-stars .ps,
+body:not(.light-mode) .login-stars .ls{box-shadow:0 0 6px rgba(196,163,255,.48)}
+body:not(.light-mode) :is(.sidebar,.mob-hd){background:var(--surface);border-color:var(--border)}
+body:not(.light-mode) .nav-item:hover{border-color:var(--gold-dim)}
+body:not(.light-mode) .nav-item.active{
+  color:#f3eaff;border-color:rgba(165,108,255,.43);
+  background:linear-gradient(135deg,#2a1c3d,#1c142a);box-shadow:none;
+}
+body:not(.light-mode) .nav-item.active::before{opacity:0}
+body:not(.light-mode) .nav-item.active .nav-icon{color:var(--gold)}
+body:not(.light-mode) :is(.card,.stat-card,.dash-info-card,.d-card,.m-card,.mo-box,.login-box){
+  background:linear-gradient(160deg,#17171b,#101013);border-color:var(--border);
+  box-shadow:0 8px 24px rgba(0,0,0,.24);
+}
+body:not(.light-mode) :is(.card,.stat-card,.d-card)::before{display:none}
+body:not(.light-mode) :is(.stat-card,.d-card):hover{border-color:var(--border2);box-shadow:var(--gold-glow)}
+body:not(.light-mode) .d-card-actions{border-top-color:var(--border)}
+body:not(.light-mode) .d-card-usage .bar{background:var(--surface3)}
+body:not(.light-mode) .cs-bg{stroke:var(--border2)}
+body:not(.light-mode) .login-wrap::before{
+  background:radial-gradient(circle,rgba(129,55,224,.30),transparent 72%);
+}
+body:not(.light-mode) .login-wrap::after{
+  background:radial-gradient(circle,rgba(8,179,120,.24),transparent 72%);
+}
+body:not(.light-mode) .login-box{
+  background:radial-gradient(ellipse at 0% 0%,rgba(139,92,246,.16),transparent 60%),
+    radial-gradient(ellipse at 100% 100%,rgba(16,185,129,.10),transparent 64%),#111114;
+}
+body:not(.light-mode) .btn-gold{background:#f5f3f8;color:#17141b;box-shadow:0 4px 14px rgba(0,0,0,.23)}
+body:not(.light-mode) .btn-gold:hover{background:#eadfff;box-shadow:var(--gold-glow)}
+body:not(.light-mode) .chip.active{background:var(--gold-dim);color:var(--gold)}
+body:not(.light-mode) :is(.fi,.fs):focus{box-shadow:0 0 0 3px var(--gold-dim)}
+body:not(.light-mode) .live-logs-container{color:var(--meter-cpu)}
+body:not(.light-mode) .main img[src="/client/logo.png"]{filter:drop-shadow(0 0 20px rgba(139,92,246,.36)) !important}
+@media(prefers-reduced-motion:reduce){
+  body:not(.light-mode) .bg-fixed::before,body:not(.light-mode) .bg-fixed::after,
+  body:not(.light-mode) .login-wrap::before,body:not(.light-mode) .login-wrap::after,
+  body:not(.light-mode) .panel-stars .ps,body:not(.light-mode) .login-stars .ls{animation:none}
+}
 </style>
 </head>
 <body>
@@ -4674,7 +4735,7 @@ body[dir="rtl"]{direction:rtl;text-align:right}
           <div class="circle-stat">
             <svg viewBox="0 0 100 100">
               <circle class="cs-bg" cx="50" cy="50" r="42"/>
-              <circle class="cs-fill" cx="50" cy="50" r="42" id="cpu-circle" stroke="#4ade80"/>
+              <circle class="cs-fill" cx="50" cy="50" r="42" id="cpu-circle" stroke="var(--meter-cpu)"/>
             </svg>
             <div class="circle-center">
               <div class="circle-val" id="cpu-v">-%</div>
@@ -4684,7 +4745,7 @@ body[dir="rtl"]{direction:rtl;text-align:right}
           <div class="circle-stat">
             <svg viewBox="0 0 100 100">
               <circle class="cs-bg" cx="50" cy="50" r="42"/>
-              <circle class="cs-fill" cx="50" cy="50" r="42" id="mem-circle" stroke="#fbbf24"/>
+              <circle class="cs-fill" cx="50" cy="50" r="42" id="mem-circle" stroke="var(--meter-ram)"/>
             </svg>
             <div class="circle-center">
               <div class="circle-val" id="mem-v">-%</div>
@@ -6282,7 +6343,7 @@ updateIranClock();
     if($m('t-up'))$m('t-up').textContent=sData.uptime||'-';
     if(sData.cpu_percent!==undefined){
       const c=sData.cpu_percent;
-      const cc=c>80?'#f87171':c>50?'#fbbf24':'#4ade80';
+      const cc=c>80?'#f87171':c>50?'#fbbf24':'var(--meter-cpu)';
       const cpuV=$m('cpu-v');
       if(cpuV){cpuV.textContent=c.toFixed(0)+'%';cpuV.style.color=cc}
       const cpuCircle=$m('cpu-circle');
@@ -6293,7 +6354,7 @@ updateIranClock();
     }
     if(sData.memory_percent!==undefined){
       const m=sData.memory_percent;
-      const mc=m>80?'#f87171':m>50?'#f59e0b':'#fbbf24';
+      const mc=m>80?'#f87171':m>50?'#f59e0b':'var(--meter-ram)';
       const memV=$m('mem-v');
       if(memV){memV.textContent=m.toFixed(0)+'%';memV.style.color=mc}
       const memCircle=$m('mem-circle');
@@ -6339,11 +6400,12 @@ tChart=new Chart(ctx,{
       backgroundColor:(context)=>{
         const chart=context.chart;
         const {ctx,chartArea}=chart;
-        if(!chartArea)return 'rgba(251,191,36,0.1)';
+        const rgb=theme==='light'?'251,191,36':'16,185,129';
+        if(!chartArea)return `rgba(${rgb},0.1)`;
         const gradient=ctx.createLinearGradient(0,chartArea.top,0,chartArea.bottom);
-        gradient.addColorStop(0,'rgba(251,191,36,0.55)');
-        gradient.addColorStop(0.5,'rgba(251,191,36,0.18)');
-        gradient.addColorStop(1,'rgba(251,191,36,0)');
+        gradient.addColorStop(0,`rgba(${rgb},0.50)`);
+        gradient.addColorStop(0.5,`rgba(${rgb},0.17)`);
+        gradient.addColorStop(1,`rgba(${rgb},0)`);
         return gradient;
       },
       borderWidth:2.5,
@@ -6399,8 +6461,18 @@ tChart=new Chart(ctx,{
 
 function updChartColors(){
   if(!tChart)return;
-  const col=theme==='light'?'rgba(0,0,0,0.4)':'rgba(59,130,246,0.35)';
-  const gridCol=theme==='light'?'rgba(0,0,0,0.06)':'rgba(59,130,246,0.06)';
+  const light=theme==='light';
+  const col=light?'rgba(0,0,0,0.4)':'rgba(255,255,255,0.52)';
+  const gridCol=light?'rgba(0,0,0,0.06)':'rgba(255,255,255,0.08)';
+  const accent=light?'#fbbf24':'#34d399';
+  const dataset=tChart.data.datasets[0];
+  dataset.borderColor=accent;
+  dataset.pointBackgroundColor=accent;
+  dataset.pointHoverBorderColor=accent;
+  const tooltip=tChart.options.plugins.tooltip;
+  tooltip.backgroundColor=light?'rgba(15,30,55,0.95)':'#17171b';
+  tooltip.borderColor=light?'rgba(251,191,36,0.3)':'rgba(52,211,153,0.28)';
+  tooltip.bodyColor=accent;
   tChart.options.scales.x.ticks.color=col;
   tChart.options.scales.y.ticks.color=col;
   tChart.options.scales.y.grid.color=gridCol;
