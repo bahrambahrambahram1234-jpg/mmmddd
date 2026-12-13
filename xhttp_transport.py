@@ -22,6 +22,7 @@ from main import (
     connection_sockets,
     link_ip_map,
     stats,
+    record_dashboard_bytes,
     hourly_traffic,
     daily_traffic,
     error_logs,
@@ -174,7 +175,8 @@ def ensure_reaper():
         _reaper_started = True
 
 
-def _record_traffic(size: int, conn_id: str):
+def _record_traffic(size: int, conn_id: str, *, download: bool = False):
+    record_dashboard_bytes(size, download=download)
     stats["total_bytes"] += size
     stats["total_requests"] += 1
     now = datetime.now(timezone.utc)
@@ -197,7 +199,7 @@ async def _pump_tcp_to_queue(session_id: str, uid: str, reader: asyncio.StreamRe
             async with XHTTP_LOCK:
                 sess = xhttp_sessions.get(session_id)
             if sess:
-                _record_traffic(len(data), sess["conn_id"])
+                _record_traffic(len(data), sess["conn_id"], download=True)
             payload = (resp_prefix + data) if (first and resp_prefix) else data
             first = False
             await down_q.put(payload)
