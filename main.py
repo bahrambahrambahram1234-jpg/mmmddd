@@ -4772,6 +4772,39 @@ body .main .kr-logo-fallback{width:80px!important;height:70px!important;object-f
   html:not(.login-scene) body:not(.light-mode) .main:has(.kr-logo-fallback) .page-header{margin-bottom:12px}
 }
 @media(prefers-reduced-motion:reduce){html:not(.login-scene) body:not(.light-mode) .panel-stars .ps{animation:none;opacity:.42}}
+/* Karasu • dual-colour edge lighting, restricted to the dark workspace. */
+html:not(.login-scene) body:not(.light-mode) #dashboard-page {
+  --kr-lit: -6px -4px 17px -6px rgba(17,255,178,.43),
+             7px 5px 19px -6px rgba(176,94,255,.52),
+             -14px -9px 36px -13px rgba(0,235,162,.25),
+             15px 10px 38px -13px rgba(157,66,255,.32),
+             inset 1px 1px 0 rgba(97,255,198,.43),inset -1px -1px 0 rgba(206,156,255,.49),
+             inset 9px 8px 25px -12px rgba(30,255,180,.10),inset -9px -8px 26px -12px rgba(161,77,255,.15);
+}
+html:not(.login-scene) body:not(.light-mode) #dashboard-page :is(.card:not(.kr-list-shell),.d-card,.m-card,.stat-card,.dash-info-card,.alerts-box){
+  transition:box-shadow .31s ease-out,border-color .24s ease,transform .24s ease;
+}
+html:not(.login-scene) body:not(.light-mode) #dashboard-page .kr-list-shell{overflow:visible!important}
+html:not(.login-scene) body:not(.light-mode) #dashboard-page .kr-list-shell::before{display:none}
+html:not(.login-scene) body:not(.light-mode) #dashboard-page :is(.card:not(.kr-list-shell),.d-card,.m-card,.stat-card,.dash-info-card,.alerts-box):is(.kr-lit,:focus-visible,:has(:focus-visible)){
+  box-shadow:var(--kr-lit);border-color:#716687;transition-duration:.16s;
+}
+html:not(.login-scene) body:not(.light-mode) #dashboard-page .circle-stat svg{overflow:visible}
+html:not(.login-scene) body:not(.light-mode) #dashboard-page .cs-fill{
+  filter:drop-shadow(0 0 2px currentColor) drop-shadow(0 0 6px color-mix(in srgb,currentColor 58%,transparent));
+  transition:stroke-dashoffset .8s ease,filter .25s ease;
+}
+html:not(.login-scene) body:not(.light-mode) #dashboard-page .circle-stat.kr-lit .cs-fill{
+  filter:drop-shadow(0 0 3px currentColor) drop-shadow(0 0 9px color-mix(in srgb,currentColor 73%,transparent));
+}
+html:not(.login-scene) body:not(.light-mode) #dashboard-page .circle-val{text-shadow:0 0 10px color-mix(in srgb,currentColor 40%,transparent)}
+html:not(.login-scene) body:not(.light-mode) #dashboard-page #sv-online{text-shadow:0 0 14px rgba(0,233,154,.34)}
+@supports not (color:color-mix(in srgb,red,blue)){
+  html:not(.login-scene) body:not(.light-mode) #dashboard-page .circle-stat .cs-fill{filter:drop-shadow(0 0 4px currentColor)}
+}
+@media(prefers-reduced-motion:reduce){
+  html:not(.login-scene) body:not(.light-mode) #dashboard-page :is(.card,.stat-card,.d-card,.m-card,.dash-info-card,.alerts-box,.cs-fill){transition:none;transform:none;animation:none}
+}
 </style>
 </head>
 <body>
@@ -4982,7 +5015,7 @@ body .main .kr-logo-fallback{width:80px!important;height:70px!important;object-f
           <button class="chip" data-filter="off" onclick="setFilter('off',this)" data-en="Off" data-fa="غیرفعال">Off</button>
         </div>
       </div>
-            <div class="card" style="padding:0;overflow:hidden;background:transparent;border:none;box-shadow:none">
+            <div class="card kr-list-shell" style="padding:0;overflow:hidden;background:transparent;border:none;box-shadow:none">
         <div class="d-cards" id="dcards"></div>
         <div class="m-cards" id="mcards"></div>
         <div class="empty" id="lempty" style="display:none" data-en="No inbounds found" data-fa="هیچ اینباندی یافت نشد">No inbounds found</div>
@@ -5507,6 +5540,40 @@ function genDistinctColors(n){
   return colors;
 }
 let allAddrs=[];
+// Delegated lighting also works for newly rendered cards. Never capture pointers or cancel taps.
+(function karasuGlow(){
+  const root=document.getElementById('dashboard-page');
+  const cards='.card:not(.kr-list-shell),.stat-card,.dash-info-card,.d-card,.m-card,.alerts-box,.circle-stat';
+  let lit=null, off=0, touch=null;
+  function target(el){return el instanceof Element && root.contains(el)?el.closest(cards):null}
+  function paint(card){
+    clearTimeout(off);
+    if(lit===card)return;
+    if(lit)lit.classList.remove('kr-lit');
+    lit=card;
+    if(lit)lit.classList.add('kr-lit');
+  }
+  function clear(){touch=null;paint(null)}
+  root.addEventListener('pointerover',e=>{
+    if(e.pointerType!=='touch'&&touch===null)paint(target(e.target));
+  },{passive:true});
+  root.addEventListener('pointerout',e=>{
+    if(e.pointerType!=='touch'&&touch===null)paint(target(e.relatedTarget));
+  },{passive:true});
+  root.addEventListener('pointerdown',e=>{
+    if(!e.isPrimary)return;
+    if(e.pointerType==='touch')touch=e.pointerId;
+    paint(target(e.target));
+  },{passive:true,capture:true});
+  window.addEventListener('pointerup',e=>{
+    if(e.pointerId!==touch)return;
+    touch=null;off=setTimeout(clear,480);
+  },{passive:true,capture:true});
+  window.addEventListener('pointercancel',clear,{passive:true,capture:true});
+  window.addEventListener('blur',clear);
+  document.addEventListener('visibilitychange',clear);
+})();
+
 let isAuthenticated=false;
 let logsWS=null;
 
@@ -6723,6 +6790,7 @@ updateIranClock();
       const cpuCircle=$m('cpu-circle');
       if(cpuCircle){
         cpuCircle.style.stroke=cc;
+        cpuCircle.style.color=cc;
         cpuCircle.style.strokeDashoffset=264-(264*c/100);
       }
     }
@@ -6734,6 +6802,7 @@ updateIranClock();
       const memCircle=$m('mem-circle');
       if(memCircle){
         memCircle.style.stroke=mc;
+        memCircle.style.color=mc;
         memCircle.style.strokeDashoffset=264-(264*m/100);
       }
     }
