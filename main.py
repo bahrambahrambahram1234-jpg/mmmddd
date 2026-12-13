@@ -717,6 +717,13 @@ def init_db():
             token TEXT PRIMARY KEY,
             expires_at REAL NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS panel_login_limits (
+            peer TEXT PRIMARY KEY,
+            failures TEXT NOT NULL,
+            blocked_until REAL NOT NULL,
+            discard_at REAL NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_panel_login_limits_expiry ON panel_login_limits(discard_at);
         CREATE TABLE IF NOT EXISTS auth (
             id INTEGER PRIMARY KEY CHECK (id = 1),
             password_hash TEXT NOT NULL
@@ -1856,12 +1863,54 @@ async def ping_check(host: str, port: int = 443):
     except Exception:
         return {"host": host, "port": port, "ms": None, "reachable": False}
 
+PANEL_FAILURE_LIMIT = 5
+PANEL_FAILURE_WINDOW = 15 * 60
+PANEL_LOGIN_PAUSE = 5 * 60
+
+
+def panel_login_decision(request: Request, password: str) -> tuple[bool, int]:
+    """Return (accepted, retry seconds). Only trust the ASGI client identity.
+
+    The ASGI server must be configured with the actual trusted proxy hops.
+    Serialize check and update in SQLite, including across worker processes.
+    """
+    import math
+    peer = request.client.host if request.client else 'unknown'
+    bucket = hashlib.sha256(peer.encode('utf-8')).hexdigest()
+    conn = get_db()
+    try:
+        with conn:
+            conn.execute('BEGIN IMMEDIATE')
+            now = time.time()
+            conn.execute('DELETE FROM panel_login_limits WHERE discard_at <= ?', (now,))
+            record = conn.execute('SELECT failures, blocked_until FROM panel_login_limits WHERE peer = ?', (bucket,)).fetchone()
+            if record and record['blocked_until'] > now:
+                return False, math.ceil(record['blocked_until'] - now)
+            if secrets.compare_digest(hash_password(password), AUTH['password_hash']):
+                conn.execute('DELETE FROM panel_login_limits WHERE peer=?', (bucket,))
+                return True, 0
+            times = json.loads(record['failures']) if record else []
+            times = [t for t in times if t > now - PANEL_FAILURE_WINDOW]
+            times.append(now)
+            pause = PANEL_LOGIN_PAUSE if len(times) >= PANEL_FAILURE_LIMIT else 0
+            until = now + pause if pause else 0.0
+            conn.execute('INSERT OR REPLACE INTO panel_login_limits (peer, failures, blocked_until, discard_at) VALUES (?,?,?,?)',
+                         (bucket, json.dumps([] if pause else times), until, until or now + PANEL_FAILURE_WINDOW))
+            return False, pause
+    finally:
+        conn.close()
+
+
 @app.post("/api/login")
 async def api_login(request: Request):
     body = await request.json()
     password = str(body.get("password") or "")
     ip = get_request_ip(request)
-    if hash_password(password) != AUTH["password_hash"]:
+    accepted, retry = panel_login_decision(request, password)
+    if retry:
+        raise HTTPException(status_code=429, detail="Login temporarily limited",
+                            headers={"Retry-After": str(retry), "Cache-Control": "no-store"})
+    if not accepted:
         await send_tg_message(f"⚠️ <b>تلاش ناموفق برای ورود به پنل</b>\nIP: <code>{html.escape(ip)}</code>")
         raise HTTPException(status_code=401, detail="Invalid password")
     token = await create_session()
@@ -4571,6 +4620,21 @@ body[dir="rtl"]{direction:rtl;text-align:right}
   #login-page .ls,#login-page .login-wrap::before,#login-page .login-wrap::after{animation:none}
   #login-page .btn-gold,#login-page .fi{transition:none;transform:none}
 }
+/* Karasu login controls only */
+#login-page .kr-password{position:relative;display:flex;align-items:center;min-width:0}
+#login-page #login-pw{padding-left:47px;direction:ltr;text-align:right}
+#login-page #login-pw::-ms-reveal{display:none}
+#login-page #kr-eye{position:absolute;left:2px;top:50%;transform:translateY(-50%);width:42px;height:42px;display:grid;place-items:center;color:#aaa8b6;background:none;border:0;border-radius:10px;cursor:pointer;transition:color .16s}
+#login-page #kr-eye[aria-pressed=true],#login-page #kr-eye:hover{color:#72edc3}
+#login-page #kr-eye:focus-visible{outline:2px solid #b598ee;outline-offset:-4px}
+#login-page #kr-eye[aria-pressed=false] .kr-slash{display:none}
+#login-page #kr-caps{font:500 12px/1.6 'Vazirmatn',sans-serif;color:#f4cc7e;text-align:right;margin-top:2px}
+#login-page #login-err{font-family:'Vazirmatn',sans-serif;line-height:1.7}
+#login-page #kr-submit:disabled{cursor:wait;opacity:.82;transform:none;filter:none;box-shadow:none}
+#login-page #kr-submit[data-locked]{cursor:not-allowed;letter-spacing:0;font-variant-numeric:tabular-nums;background:#ddd6ec}
+#login-page #kr-submit[aria-busy=true]::before{content:'';width:14px;height:14px;box-sizing:border-box;border:2px solid #17171b36;border-top-color:#17171b;border-radius:50%;animation:kr-spin .7s linear infinite}
+@keyframes kr-spin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){#login-page #kr-submit[aria-busy=true]::before{animation:none}}
 /* Notification styles */
 .notif-item{display:flex;align-items:flex-start;gap:12px;padding:14px 18px;border-bottom:1px solid var(--border);transition:all .2s}
 .notif-item:last-child{border-bottom:none}
@@ -4683,10 +4747,18 @@ body[dir="rtl"]{direction:rtl;text-align:right}
       </div>
       <div class="fg">
         <label class="fl" for="login-pw">PASSWORD</label>
-        <input class="fi" type="password" id="login-pw" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" readonly data-lpignore="true" data-1p-ignore data-bwignore aria-describedby="login-err" placeholder="" onkeydown="if(event.key==='Enter')doLogin()">
+        <div class="kr-password">
+          <input class="fi" type="password" id="login-pw" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" readonly data-lpignore="true" data-1p-ignore data-bwignore aria-describedby="kr-caps login-err" placeholder="">
+          <button type="button" id="kr-eye" aria-label="نمایش رمز" aria-controls="login-pw" aria-pressed="false">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 12Q6 5 12 5T22 12Q18 19 12 19T2 12Z"/><circle cx="12" cy="12" r="3"/><path class="kr-slash" d="M3 3L21 21"/>
+            </svg>
+          </button>
+        </div>
+        <div id="kr-caps" role="status" dir="rtl" hidden>⇪ کلید <bdi>Caps Lock</bdi> روشن است.</div>
       </div>
-      <button class="btn btn-gold" onclick="doLogin()" style="width:100%;justify-content:center;padding:12px;margin-top:6px">LOGIN</button>
-      <div id="login-err" role="alert" style="color:var(--red);font-size:12px;margin-top:10px;text-align:center;display:none">Invalid password</div>
+      <button type="button" id="kr-submit" class="btn btn-gold" aria-busy="false" onclick="doLogin()" style="width:100%;justify-content:center;padding:12px;margin-top:6px">LOGIN</button>
+      <div id="login-err" dir="rtl" role="alert" style="color:var(--red);font-size:12px;margin-top:10px;text-align:center;display:none">Invalid password</div>
     </div>
   </div>
 </div>
@@ -5528,7 +5600,7 @@ async function checkAuth(){
 
 function showLogin(){
   isAuthenticated=false;
-  panelIdle.stop();manualEntry.clear();
+  panelIdle.stop();manualEntry.clear();krLogin.reset();krLogin.render();
   if(logsWS){logsWS.onclose=null;logsWS.close();logsWS=null}
   document.querySelectorAll('.mo.show').forEach(el=>el.classList.remove('show'));
   $m('login-err').style.display='none';
@@ -5540,7 +5612,7 @@ function showLogin(){
 
 function showDashboard(remaining){
   isAuthenticated=true;
-  panelIdle.begin(remaining);manualEntry.clear();
+  panelIdle.begin(remaining);manualEntry.clear();krLogin.reset();
   document.documentElement.classList.remove('login-scene');
   $m('login-page').style.display='none';
   $m('dashboard-page').style.display='';
@@ -5557,18 +5629,78 @@ function showDashboard(remaining){
 }
 
 let submittingLogin=false;
+const krLogin=(()=>{
+  const field=$m('login-pw'),eye=$m('kr-eye'),caps=$m('kr-caps'),submit=$m('kr-submit'),err=$m('login-err');
+  let until=0, tick=0;
+  function reveal(on){
+    field.type=on?'text':'password';
+    eye.setAttribute('aria-pressed',String(on));
+    eye.setAttribute('aria-label',on?'پنهان کردن رمز':'نمایش رمز');
+  }
+  function mask(){reveal(false);caps.hidden=true}
+  function reset(){mask();err.style.display='none'}
+  eye.addEventListener('mousedown',e=>e.preventDefault());
+  eye.addEventListener('click',()=>{
+    if(submittingLogin||until>Date.now())return;
+    const start=field.selectionStart, end=field.selectionEnd;
+    reveal(field.type==='password');
+    field.focus({preventScroll:true});
+    if(start!==null)field.setSelectionRange(start,end);
+  });
+  function checkCaps(e){caps.hidden=!(e.getModifierState&&e.getModifierState('CapsLock'))}
+  for(const name of ['keydown','keyup','pointerdown'])field.addEventListener(name,checkCaps);
+  field.addEventListener('blur',()=>{caps.hidden=true});
+  field.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!e.isComposing&&!e.repeat){e.preventDefault();doLogin()}
+  });
+  window.addEventListener('blur',mask);
+  window.addEventListener('pagehide',mask);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)mask();else render()});
+  function error(message){err.textContent=message;err.style.display='block'}
+  function render(){
+    clearTimeout(tick);
+    const sec=Math.max(0,Math.ceil((until-Date.now())/1000));
+    if(until&&!sec){until=0;err.style.display='none'}
+    const busy=submittingLogin;
+    submit.disabled=busy||sec>0;field.disabled=submit.disabled;eye.disabled=submit.disabled;
+    submit.setAttribute('aria-busy',String(busy));submit.toggleAttribute('data-locked',sec>0);
+    if(sec){
+      const clock=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
+      submit.textContent='تلاش مجدد · '+clock;
+      tick=setTimeout(render,Math.min(1000,Math.max(1,until-Date.now())));
+    }else submit.textContent=busy?'در حال بررسی…':'LOGIN';
+  }
+  function pause(header){
+    const seconds=Number(header);
+    until=Date.now()+1000*(Number.isFinite(seconds)&&seconds>0?Math.min(3600,Math.ceil(seconds)):300);
+    manualEntry.clear();mask();error('ورود موقتاً محدود شده. بعد از پایان شمارش دوباره تلاش کنید.');render();
+  }
+  return {mask,reset,render,pause,error,locked:()=>until>Date.now()};
+})();
+
 async function doLogin(){
-  if(submittingLogin||!manualEntry.ready())return;
+  if(isAuthenticated||submittingLogin||krLogin.locked()||!manualEntry.ready())return;
   submittingLogin=true;
-  $m('login-err').textContent='Invalid password';
-  const pw=$m('login-pw').value;
-  $m('login-err').style.display='none';
+  krLogin.reset();krLogin.render();
+  const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),15000);
+  let passed=false;
   try{
-    const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})});
-    if(r.ok){$m('login-pw').value='';showDashboard()}
-    else $m('login-err').style.display='block';
-  }catch(e){$m('login-err').style.display='block'}
-  finally{submittingLogin=false}
+    const r=await fetch('/api/login',{method:'POST',cache:'no-store',signal:abort.signal,
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$m('login-pw').value})});
+    if(r.status===429)krLogin.pause(r.headers.get('Retry-After'));
+    else if(r.status===401){manualEntry.clear();krLogin.error('رمز عبور اشتباه است. دوباره وارد کنید.')}
+    else if(!r.ok)krLogin.error('سرور نتوانست درخواست ورود را بررسی کند. کمی بعد دوباره تلاش کنید.');
+    else{
+      const data=await r.json().catch(()=>null);
+      if(data&&data.ok===true)passed=true;
+      else krLogin.error('پاسخ سرور معتبر نیست. دوباره تلاش کنید.');
+    }
+  }catch(e){
+    krLogin.error(e.name==='AbortError'?'زمان پاسخ سرور به پایان رسید. دوباره تلاش کنید.':'ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید.');
+  }finally{
+    clearTimeout(timeout);submittingLogin=false;krLogin.render();
+  }
+  if(passed)showDashboard();
 }
 
 async function doLogout(){
