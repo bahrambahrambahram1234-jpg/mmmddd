@@ -408,10 +408,9 @@ COUNTRIES = {
     "ir": {"name": "Iran",          "flag": "🇮🇷"},
     "br": {"name": "Brazil",        "flag": "🇧🇷"},
     "be": {"name": "Belgium",       "flag": "🇧🇪"},
-    "il": {"name": "Israel",        "flag": "🇮🇱"},
 }
 
-MAX_NODES = 19
+MAX_NODES = 17
 
 NODE_SETTINGS_KEYS = (
     "panel_role",
@@ -4131,13 +4130,12 @@ PANEL_HTML = r"""<!DOCTYPE html>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{
-  --gold:#c4a3ff;--gold2:#e1caff;--gold3:#8b5cf6;--gold-dim:rgba(139,92,246,0.16);
-  --black:#08080a;--black2:#101013;--black3:#17171b;
-  --surface:rgba(17,17,20,0.88);--surface2:rgba(22,22,26,0.86);--surface3:#1c1c21;
-  --border:rgba(255,255,255,0.09);--border2:rgba(255,255,255,0.17);
-  --text:#f5f4f7;--text2:#d2cdd9;--text3:#a29eaa;
-  --gold-glow:0 8px 28px rgba(139,92,246,0.19);
-  --meter-cpu:#34d399;--meter-ram:#c4a3ff;
+  --gold:#3b82f6;--gold2:#60a5fa;--gold3:#2563eb;--gold-dim:rgba(59,130,246,0.18);
+  --black:#060b16;--black2:#0a1220;--black3:#111b2e;
+  --surface:rgba(12,22,42,0.65);--surface2:rgba(18,32,58,0.55);--surface3:rgba(28,45,75,0.5);
+  --border:rgba(96,165,250,0.18);--border2:rgba(96,165,250,0.35);
+  --text:rgba(255,255,255,0.94);--text2:rgba(147,197,253,0.85);--text3:rgba(255,255,255,0.42);
+  --gold-glow:0 0 28px rgba(59,130,246,0.35);
   --green:#4ade80;--green-dim:rgba(74,222,128,0.12);
   --red:#f87171;--red-dim:rgba(248,113,113,0.12);
   --yellow:#fbbf24;
@@ -4154,7 +4152,6 @@ body.light-mode{
   --green:#16A34A;--green-dim:rgba(22,163,74,0.1);
   --red:#DC2626;--red-dim:rgba(220,38,38,0.1);
   --yellow:#CA8A04;
-  --meter-cpu:#4ade80;--meter-ram:#fbbf24;
 }
 html,body{height:100%;background:var(--black);transition:background .3s,color .3s}
 body{font-family:'Inter','Vazirmatn',sans-serif;color:var(--text);display:flex;min-height:100vh;overflow-x:hidden}
@@ -4434,45 +4431,76 @@ body[dir="rtl"]{direction:rtl;text-align:right}
 .alert-item{font-size:12px;margin-bottom:4px;color:var(--text);display:flex;justify-content:space-between}
 .live-logs-container{background:#000;border:1px solid var(--border);border-radius:8px;padding:12px;
   font-family:monospace;font-size:11px;color:#3b82f6;height:200px;overflow-y:auto;white-space:pre-wrap}
-.login-stars{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
-.login-stars .ls{position:absolute;border-radius:50%;background:#fff;
-  box-shadow:0 0 6px rgba(147,197,253,0.9),0 0 12px rgba(59,130,246,0.6);
-  animation:starBlink 2.5s ease-in-out infinite}
-@keyframes starBlink{
-  0%,100%{opacity:0.15;transform:scale(0.85)}
-  50%{opacity:1;transform:scale(1.15)}
+/* Login only | matte black, emerald above, violet below */
+#login-page{
+  --mint:0,235,151;--violet:151,69,255;
+  --text:#f6f6f8;--text2:#c3c2ca;--text3:#a8a7b2;--red:#ff909e;
+  position:relative;z-index:1;isolation:isolate;min-width:0;min-height:100%;
+  background:#08080b;color:var(--text);color-scheme:dark;
 }
-.login-wrap{display:flex;align-items:center;justify-content:center;min-height:100vh;width:100%;position:relative;z-index:1}
-.login-wrap::before,.login-wrap::after{content:"";position:absolute;border-radius:50%;pointer-events:none;z-index:0;
-  background:radial-gradient(circle,rgba(59,130,246,0.75),rgba(37,99,235,0.4) 45%,transparent 72%);
-  filter:blur(50px)}
-.login-wrap::before{width:380px;height:380px;top:-100px;left:-120px;
-  animation:loginOrb1 16s ease-in-out infinite,loginOrbPulse1 6s ease-in-out infinite}
-.login-wrap::after{width:320px;height:320px;bottom:-100px;right:-100px;
-  animation:loginOrb2 20s ease-in-out infinite,loginOrbPulse2 8s ease-in-out infinite}
-@keyframes loginOrb1{
-  0%,100%{transform:translate(0,0) scale(1);opacity:0.7}
-  50%{transform:translate(40px,30px) scale(1.1);opacity:1}
+#login-page .login-stars{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+#login-page .ls{
+  position:absolute;border-radius:50%;opacity:.32;
+  background:#dddce4;background-image:linear-gradient(#72efc2 0% 35%,#ceb0ff 65% 100%);
+  background-attachment:fixed;box-shadow:0 0 6px #ffffff29;
+  animation:loginTwinkle 5s ease-in-out infinite;
 }
-@keyframes loginOrb2{
-  0%,100%{transform:translate(0,0) scale(1);opacity:0.8}
-  50%{transform:translate(-50px,-40px) scale(1.15);opacity:0.5}
+@keyframes loginTwinkle{0%,100%{opacity:.17}50%{opacity:.52}}
+#login-page .login-wrap{
+  position:relative;display:flex;align-items:center;justify-content:center;
+  min-height:100vh;min-height:100dvh;width:100%;padding:24px 18px;overflow:hidden;
 }
-@keyframes loginOrbPulse1{
-  0%,100%{opacity:0.6}
-  50%{opacity:1}
+#login-page .login-wrap::before,#login-page .login-wrap::after{
+  content:'';position:absolute;z-index:0;pointer-events:none;border-radius:50%;
+  width:clamp(310px,65vmax,1080px);aspect-ratio:1;
+  background:radial-gradient(closest-side,rgba(var(--orb),var(--peak)),rgba(var(--orb),var(--mid)) 35%,rgba(var(--orb),.035) 66%,rgba(var(--orb),0) 100%);
+  animation:loginDrift 19s ease-in-out infinite alternate;
 }
-@keyframes loginOrbPulse2{
-  0%,100%{opacity:0.7}
-  50%{opacity:0.4}
+#login-page .login-wrap::before{
+  --orb:var(--mint);--peak:.25;--mid:.115;--dx:4%;--dy:3%;
+  top:10%;left:8%;translate:-50% -50%;
 }
-.login-box{background:linear-gradient(90deg,rgba(8,32,62,0.85),rgba(14,28,38,0.85));border:1px solid rgba(255,255,255,0.15);border-radius:20px;
-  padding:36px 32px;width:100%;max-width:360px;
-  box-shadow:0 20px 60px rgba(0,0,0,0.4),inset 0 1px 0 rgba(255,255,255,0.12);
-  backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%)}
-.login-title{font-family:'Cinzel',serif;font-size:22px;font-weight:900;color:var(--gold);letter-spacing:.1em}
-.login-sub{font-size:11px;color:var(--text3);margin-top:6px}
-
+#login-page .login-wrap::after{
+  --orb:var(--violet);--peak:.39;--mid:.185;--dx:-4%;--dy:-3%;
+  bottom:10%;right:8%;translate:50% 50%;animation-duration:23s;
+}
+@keyframes loginDrift{
+  from{transform:translate(0,0) scale(.98);opacity:.90}
+  to{transform:translate(var(--dx),var(--dy)) scale(1.06);opacity:1}
+}
+#login-page .login-box{
+  position:relative;z-index:1;width:100%;max-width:360px;min-width:0;
+  padding:34px clamp(22px,7vw,32px) 32px;border:1px solid transparent;border-radius:22px;
+  background:
+    radial-gradient(ellipse 78% 72% at 0% 0%,rgba(var(--mint),.095),transparent 85%) padding-box,
+    radial-gradient(ellipse 82% 76% at 100% 100%,rgba(var(--violet),.16),transparent 85%) padding-box,
+    linear-gradient(150deg,#131316,#0e0e12 62%) padding-box,
+    linear-gradient(145deg,#316457,#29292f 29%,#24242b 67%,#533977) border-box;
+  box-shadow:0 22px 68px #0008,inset 0 1px 0 #ffffff05;
+}
+#login-page .login-logo{text-align:center;margin-bottom:26px}
+#login-page .login-title{font-family:'Cinzel',sans-serif;font-size:22px;font-weight:900;letter-spacing:.1em;color:var(--text)}
+#login-page .login-sub{font-size:12px;color:var(--text3);margin-top:7px}
+#login-page .fg{gap:8px;margin-bottom:12px}
+#login-page .fl{font-size:10px;letter-spacing:.11em;margin:0}
+#login-page .fi{
+  background:#09090c;color:var(--text);border:1px solid #303036;border-radius:12px;
+  width:100%;min-width:0;padding:12px 15px;font-size:16px;line-height:20px;caret-color:#66ebbc;
+}
+#login-page .fi::placeholder{color:#84848f;letter-spacing:.17em;opacity:1}
+#login-page .fi:focus{border-color:#49c49c;box-shadow:0 0 0 3px rgba(var(--mint),.09)}
+#login-page .fi:-webkit-autofill{-webkit-text-fill-color:var(--text);-webkit-box-shadow:inset 0 0 0 100px #101014}
+#login-page .btn-gold{
+  min-height:45px;border-radius:12px;background:#f4f4f6;color:#101014;
+  font-size:12px;letter-spacing:.08em;box-shadow:0 2px 10px #0002;
+}
+#login-page .btn-gold:hover{background:#fff;filter:none;box-shadow:0 4px 20px rgba(var(--violet),.14)}
+#login-page .btn-gold:focus-visible{outline:2px solid #c8a4ff;outline-offset:4px}
+#login-page .btn-gold:active{transform:none}
+@media(prefers-reduced-motion:reduce){
+  #login-page .ls,#login-page .login-wrap::before,#login-page .login-wrap::after{animation:none}
+  #login-page .btn-gold,#login-page .fi{transition:none;transform:none}
+}
 /* Notification styles */
 .notif-item{display:flex;align-items:flex-start;gap:12px;padding:14px 18px;border-bottom:1px solid var(--border);transition:all .2s}
 .notif-item:last-child{border-bottom:none}
@@ -4543,65 +4571,6 @@ body[dir="rtl"]{direction:rtl;text-align:right}
   .fl{font-size:11px;margin-bottom:6px}
 }
 @media(max-width:460px){.stats-row{grid-template-columns:1fr;gap:14px}}
-
-/* Obsidian theme: neutral surfaces with violet and emerald light. */
-body:not(.light-mode){color-scheme:dark}
-body:not(.light-mode)::-webkit-scrollbar-thumb,
-body:not(.light-mode) ::-webkit-scrollbar-thumb{background:rgba(196,163,255,.25)}
-body:not(.light-mode) .bg-fixed{
-  background:radial-gradient(ellipse at 0% 0%,rgba(76,29,149,.13),transparent 48%),
-             radial-gradient(ellipse at 100% 100%,rgba(8,90,63,.12),transparent 48%),#08080a;
-}
-body:not(.light-mode) .bg-fixed::before{
-  background:radial-gradient(circle,rgba(129,55,224,.49),rgba(92,31,155,.16) 44%,transparent 72%);
-}
-body:not(.light-mode) .bg-fixed::after{
-  background:radial-gradient(circle,rgba(8,179,120,.37),rgba(5,110,75,.13) 45%,transparent 72%);
-}
-body:not(.light-mode) .grid-fixed{
-  opacity:.23;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),
-    linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
-}
-body:not(.light-mode) .panel-stars .ps,
-body:not(.light-mode) .login-stars .ls{box-shadow:0 0 6px rgba(196,163,255,.48)}
-body:not(.light-mode) :is(.sidebar,.mob-hd){background:var(--surface);border-color:var(--border)}
-body:not(.light-mode) .nav-item:hover{border-color:var(--gold-dim)}
-body:not(.light-mode) .nav-item.active{
-  color:#f3eaff;border-color:rgba(165,108,255,.43);
-  background:linear-gradient(135deg,#2a1c3d,#1c142a);box-shadow:none;
-}
-body:not(.light-mode) .nav-item.active::before{opacity:0}
-body:not(.light-mode) .nav-item.active .nav-icon{color:var(--gold)}
-body:not(.light-mode) :is(.card,.stat-card,.dash-info-card,.d-card,.m-card,.mo-box,.login-box){
-  background:linear-gradient(160deg,#17171b,#101013);border-color:var(--border);
-  box-shadow:0 8px 24px rgba(0,0,0,.24);
-}
-body:not(.light-mode) :is(.card,.stat-card,.d-card)::before{display:none}
-body:not(.light-mode) :is(.stat-card,.d-card):hover{border-color:var(--border2);box-shadow:var(--gold-glow)}
-body:not(.light-mode) .d-card-actions{border-top-color:var(--border)}
-body:not(.light-mode) .d-card-usage .bar{background:var(--surface3)}
-body:not(.light-mode) .cs-bg{stroke:var(--border2)}
-body:not(.light-mode) .login-wrap::before{
-  background:radial-gradient(circle,rgba(129,55,224,.30),transparent 72%);
-}
-body:not(.light-mode) .login-wrap::after{
-  background:radial-gradient(circle,rgba(8,179,120,.24),transparent 72%);
-}
-body:not(.light-mode) .login-box{
-  background:radial-gradient(ellipse at 0% 0%,rgba(139,92,246,.16),transparent 60%),
-    radial-gradient(ellipse at 100% 100%,rgba(16,185,129,.10),transparent 64%),#111114;
-}
-body:not(.light-mode) .btn-gold{background:#f5f3f8;color:#17141b;box-shadow:0 4px 14px rgba(0,0,0,.23)}
-body:not(.light-mode) .btn-gold:hover{background:#eadfff;box-shadow:var(--gold-glow)}
-body:not(.light-mode) .chip.active{background:var(--gold-dim);color:var(--gold)}
-body:not(.light-mode) :is(.fi,.fs):focus{box-shadow:0 0 0 3px var(--gold-dim)}
-body:not(.light-mode) .live-logs-container{color:var(--meter-cpu)}
-body:not(.light-mode) .main img[src="/client/logo.png"]{filter:drop-shadow(0 0 20px rgba(139,92,246,.36)) !important}
-@media(prefers-reduced-motion:reduce){
-  body:not(.light-mode) .bg-fixed::before,body:not(.light-mode) .bg-fixed::after,
-  body:not(.light-mode) .login-wrap::before,body:not(.light-mode) .login-wrap::after,
-  body:not(.light-mode) .panel-stars .ps,body:not(.light-mode) .login-stars .ls{animation:none}
-}
 </style>
 </head>
 <body>
@@ -4735,7 +4704,7 @@ body:not(.light-mode) .main img[src="/client/logo.png"]{filter:drop-shadow(0 0 2
           <div class="circle-stat">
             <svg viewBox="0 0 100 100">
               <circle class="cs-bg" cx="50" cy="50" r="42"/>
-              <circle class="cs-fill" cx="50" cy="50" r="42" id="cpu-circle" stroke="var(--meter-cpu)"/>
+              <circle class="cs-fill" cx="50" cy="50" r="42" id="cpu-circle" stroke="#4ade80"/>
             </svg>
             <div class="circle-center">
               <div class="circle-val" id="cpu-v">-%</div>
@@ -4745,7 +4714,7 @@ body:not(.light-mode) .main img[src="/client/logo.png"]{filter:drop-shadow(0 0 2
           <div class="circle-stat">
             <svg viewBox="0 0 100 100">
               <circle class="cs-bg" cx="50" cy="50" r="42"/>
-              <circle class="cs-fill" cx="50" cy="50" r="42" id="mem-circle" stroke="var(--meter-ram)"/>
+              <circle class="cs-fill" cx="50" cy="50" r="42" id="mem-circle" stroke="#fbbf24"/>
             </svg>
             <div class="circle-center">
               <div class="circle-val" id="mem-v">-%</div>
@@ -4930,8 +4899,6 @@ body:not(.light-mode) .main img[src="/client/logo.png"]{filter:drop-shadow(0 0 2
                 <option value="15">15 - 🇦🇪 UAE</option>
                 <option value="16">16 - 🇰🇷 South Korea</option>
                 <option value="17">17 - 🇧🇷 Brazil</option>
-                <option value="18">18 - 🇹🇷 Turkey</option>
-                <option value="19">19 - 🇮🇱 Israel</option>
               </select>
               <div style="font-size:10px;color:var(--text3);margin-top:4px">توی پنل Master، توی کدوم اسلات قرار داری؟</div>
             </div>
@@ -6343,7 +6310,7 @@ updateIranClock();
     if($m('t-up'))$m('t-up').textContent=sData.uptime||'-';
     if(sData.cpu_percent!==undefined){
       const c=sData.cpu_percent;
-      const cc=c>80?'#f87171':c>50?'#fbbf24':'var(--meter-cpu)';
+      const cc=c>80?'#f87171':c>50?'#fbbf24':'#4ade80';
       const cpuV=$m('cpu-v');
       if(cpuV){cpuV.textContent=c.toFixed(0)+'%';cpuV.style.color=cc}
       const cpuCircle=$m('cpu-circle');
@@ -6354,7 +6321,7 @@ updateIranClock();
     }
     if(sData.memory_percent!==undefined){
       const m=sData.memory_percent;
-      const mc=m>80?'#f87171':m>50?'#f59e0b':'var(--meter-ram)';
+      const mc=m>80?'#f87171':m>50?'#f59e0b':'#fbbf24';
       const memV=$m('mem-v');
       if(memV){memV.textContent=m.toFixed(0)+'%';memV.style.color=mc}
       const memCircle=$m('mem-circle');
@@ -6400,12 +6367,11 @@ tChart=new Chart(ctx,{
       backgroundColor:(context)=>{
         const chart=context.chart;
         const {ctx,chartArea}=chart;
-        const rgb=theme==='light'?'251,191,36':'16,185,129';
-        if(!chartArea)return `rgba(${rgb},0.1)`;
+        if(!chartArea)return 'rgba(251,191,36,0.1)';
         const gradient=ctx.createLinearGradient(0,chartArea.top,0,chartArea.bottom);
-        gradient.addColorStop(0,`rgba(${rgb},0.50)`);
-        gradient.addColorStop(0.5,`rgba(${rgb},0.17)`);
-        gradient.addColorStop(1,`rgba(${rgb},0)`);
+        gradient.addColorStop(0,'rgba(251,191,36,0.55)');
+        gradient.addColorStop(0.5,'rgba(251,191,36,0.18)');
+        gradient.addColorStop(1,'rgba(251,191,36,0)');
         return gradient;
       },
       borderWidth:2.5,
@@ -6461,18 +6427,8 @@ tChart=new Chart(ctx,{
 
 function updChartColors(){
   if(!tChart)return;
-  const light=theme==='light';
-  const col=light?'rgba(0,0,0,0.4)':'rgba(255,255,255,0.52)';
-  const gridCol=light?'rgba(0,0,0,0.06)':'rgba(255,255,255,0.08)';
-  const accent=light?'#fbbf24':'#34d399';
-  const dataset=tChart.data.datasets[0];
-  dataset.borderColor=accent;
-  dataset.pointBackgroundColor=accent;
-  dataset.pointHoverBorderColor=accent;
-  const tooltip=tChart.options.plugins.tooltip;
-  tooltip.backgroundColor=light?'rgba(15,30,55,0.95)':'#17171b';
-  tooltip.borderColor=light?'rgba(251,191,36,0.3)':'rgba(52,211,153,0.28)';
-  tooltip.bodyColor=accent;
+  const col=theme==='light'?'rgba(0,0,0,0.4)':'rgba(59,130,246,0.35)';
+  const gridCol=theme==='light'?'rgba(0,0,0,0.06)':'rgba(59,130,246,0.06)';
   tChart.options.scales.x.ticks.color=col;
   tChart.options.scales.y.ticks.color=col;
   tChart.options.scales.y.grid.color=gridCol;
