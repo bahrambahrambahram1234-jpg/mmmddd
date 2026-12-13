@@ -4772,22 +4772,18 @@ body .main .kr-logo-fallback{width:80px!important;height:70px!important;object-f
   html:not(.login-scene) body:not(.light-mode) .main:has(.kr-logo-fallback) .page-header{margin-bottom:12px}
 }
 @media(prefers-reduced-motion:reduce){html:not(.login-scene) body:not(.light-mode) .panel-stars .ps{animation:none;opacity:.42}}
-/* Karasu • dual-colour edge lighting, restricted to the dark workspace. */
-html:not(.login-scene) body:not(.light-mode) #dashboard-page {
-  --kr-lit: -6px -4px 17px -6px rgba(17,255,178,.43),
-             7px 5px 19px -6px rgba(176,94,255,.52),
-             -14px -9px 36px -13px rgba(0,235,162,.25),
-             15px 10px 38px -13px rgba(157,66,255,.32),
-             inset 1px 1px 0 rgba(97,255,198,.43),inset -1px -1px 0 rgba(206,156,255,.49),
-             inset 9px 8px 25px -12px rgba(30,255,180,.10),inset -9px -8px 26px -12px rgba(161,77,255,.15);
+/* Karasu • diffuse shadows on individual Inbound cards only. */
+html:not(.login-scene) body:not(.light-mode) #page-inbounds .kr-list-shell{overflow:visible!important}
+html:not(.login-scene) body:not(.light-mode) #page-inbounds .kr-list-shell::before{display:none}
+html:not(.login-scene) body:not(.light-mode) #page-inbounds :is(.d-card,.m-card){
+  --kr-base-shadow:0 8px 24px #0002,inset 0 1px 0 #ffffff03;
+  border-color:var(--border);box-shadow:var(--kr-base-shadow);
+  transition:box-shadow .48s cubic-bezier(.22,.61,.36,1);
 }
-html:not(.login-scene) body:not(.light-mode) #dashboard-page :is(.card:not(.kr-list-shell),.d-card,.m-card,.stat-card,.dash-info-card,.alerts-box){
-  transition:box-shadow .31s ease-out,border-color .24s ease,transform .24s ease;
-}
-html:not(.login-scene) body:not(.light-mode) #dashboard-page .kr-list-shell{overflow:visible!important}
-html:not(.login-scene) body:not(.light-mode) #dashboard-page .kr-list-shell::before{display:none}
-html:not(.login-scene) body:not(.light-mode) #dashboard-page :is(.card:not(.kr-list-shell),.d-card,.m-card,.stat-card,.dash-info-card,.alerts-box):is(.kr-lit,:focus-visible,:has(:focus-visible)){
-  box-shadow:var(--kr-lit);border-color:#716687;transition-duration:.16s;
+html:not(.login-scene) body:not(.light-mode) #page-inbounds :is(.d-card,.m-card):hover{transform:none}
+html:not(.login-scene) body:not(.light-mode) #page-inbounds :is(.d-card,.m-card):is(.kr-lit,:focus-visible,:has(:focus-visible)){
+  box-shadow:var(--kr-base-shadow),-7px -4px 28px -9px rgba(0,235,157,.115),7px 5px 30px -9px rgba(165,94,255,.145);
+  transition-duration:.32s;
 }
 html:not(.login-scene) body:not(.light-mode) #dashboard-page .circle-stat svg{overflow:visible}
 html:not(.login-scene) body:not(.light-mode) #dashboard-page .cs-fill{
@@ -5543,7 +5539,7 @@ let allAddrs=[];
 // Delegated lighting also works for newly rendered cards. Never capture pointers or cancel taps.
 (function karasuGlow(){
   const root=document.getElementById('dashboard-page');
-  const cards='.card:not(.kr-list-shell),.stat-card,.dash-info-card,.d-card,.m-card,.alerts-box,.circle-stat';
+  const cards='#page-inbounds .d-card,#page-inbounds .m-card,.circle-stat';
   let lit=null, off=0, touch=null;
   function target(el){return el instanceof Element && root.contains(el)?el.closest(cards):null}
   function paint(card){
