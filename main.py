@@ -1224,7 +1224,7 @@ async def dashboard_resources(_=Depends(require_auth)):
 async def startup():
     global http_client
     init_db()
-    global ip_sweeper
+    global ip_sweeper, presence_task
     ip_seats.db.init()
     ip_sweeper = asyncio.create_task(ip_seats.sweep())
     global _dashboard_task, _dashboard_stop, _kr_sampler
@@ -1237,6 +1237,7 @@ async def startup():
     _dashboard_task = asyncio.create_task(_dashboard_writer())
     load_db()
     init_node_settings()
+    presence_task = asyncio.create_task(presence.run())
     init_default_slots()
     migrate_legacy_uuids()
     limits = httpx.Limits(max_connections=500, max_keepalive_connections=100)
@@ -1253,6 +1254,9 @@ async def startup():
 
 @app.on_event("shutdown")
 async def shutdown():
+    if presence_task:
+        presence_task.cancel()
+        await asyncio.gather(presence_task, return_exceptions=True)
     if ip_sweeper:
         ip_sweeper.cancel()
         await asyncio.gather(ip_sweeper, return_exceptions=True)
@@ -1494,6 +1498,15 @@ def ip_account_limit(uid):
 ip_sweeper = None
 ip_seats = ip_slots.Seats(ip_slots.Registry(DB_FILE, CONFIG['secret']), CONFIG,
                           ip_account_limit, lambda: http_client)
+presence = ip_slots.Presence(ip_seats)
+presence_task = None
+
+
+async def online_snapshot():
+    snapshot = await presence.counts()
+    if snapshot is None:
+        return None
+    return {uid:n for uid,n in snapshot.items() if n and ip_account_limit(uid) is not None}
 
 
 @app.post('/api/node/ip-seats')
@@ -1508,6 +1521,10 @@ async def ip_seat_api(request: Request):
     if not isinstance(body, dict):
         raise HTTPException(400, 'Invalid request')
     op = body.get('op')
+    if op == 'traffic':
+        return {'result': presence.accept(body.get('rows'))}
+    if op == 'presence':
+        return JSONResponse({'result': await online_snapshot()}, headers={'Cache-Control':'no-store'})
     if op == 'counts':
         return JSONResponse({'result': await ip_seats.local('counts')}, headers={'Cache-Control':'no-store'})
     uid, holder = body.get('uid'), body.get('holder')
@@ -2525,10 +2542,8 @@ def _dashboard_window(hours):
 async def get_stats(_=Depends(require_auth), window_hours: int = 24):
     async with connections_lock:
         conn_count = len(connections)
-        now = time.time()
-        idle_timeout = 60
-        active_conns = [info for info in connections.values() if (now - info.get("last_seen", now)) < idle_timeout]
-        unique_uids = len(set(info.get("uuid") for info in active_conns if info.get("uuid")))
+    snapshot = await online_snapshot()
+    unique_uids = len(snapshot) if snapshot is not None else None
     return {
         "active_connections": conn_count,
         "online_users": unique_uids,
@@ -2619,7 +2634,7 @@ async def create_link(request: Request, _=Depends(require_auth)):
 @app.get("/api/links")
 async def list_links(_=Depends(require_auth)):
     result = []
-    ip_counts = await ip_seats.counts()
+    ip_counts = await online_snapshot()
     local_counts = defaultdict(int)
     async with connections_lock:
         for connected in connections.values():
@@ -4300,6 +4315,7 @@ async def ws_to_tcp(websocket, writer, conn_id, link_uid):
             try:
                 writer.write(data)
                 await writer.drain()
+                presence.traffic(connections.get(conn_id), size)
             except Exception:
                 break
     except WebSocketDisconnect:
@@ -4335,6 +4351,7 @@ async def tcp_to_ws(websocket, reader, conn_id, link_uid, resp_prefix: bytes = b
             daily_traffic[now.strftime("%Y-%m-%d")] += size
             try:
                 await websocket.send_bytes((resp_prefix + data) if (first and resp_prefix) else data)
+                presence.traffic(connections.get(conn_id), size)
                 first = False
             except Exception:
                 break
@@ -4464,6 +4481,7 @@ async def websocket_tunnel(websocket: WebSocket, auth: str, uuid: str):
             try:
                 writer.write(initial_payload)
                 await writer.drain()
+                presence.traffic(connections.get(conn_id), p_size)
             except Exception:
                 pass
 
@@ -5447,8 +5465,8 @@ body.light-mode #page-inbounds{--ki-copy:#007754;--ki-sub:#7235bd;--ki-qr:#0066a
           </div>
           <div class="dash-info-divider"></div>
           <div class="dash-info-item">
-            <div class="di-label" data-en="Online Users" data-fa="کاربران آنلاین">کاربران آنلاین</div>
-            <div class="di-val" id="sv-online">0</div>
+            <div class="di-label" data-en="Online · 30s" data-fa="آنلاین · ۳۰ ثانیهٔ اخیر">آنلاین · ۳۰ ثانیهٔ اخیر</div>
+            <div class="di-val" id="sv-online">—</div>
           </div>
         </div>
         <div class="dash-circles">
@@ -6549,7 +6567,7 @@ function renderLinks(links){
       <div class="ki-switch"><span>${status}</span><button type="button" role="switch" aria-checked="${!!l.active}" aria-label="${kiText('فعال‌سازی','Enable')} ${name}" class="toggle ${l.active?'on':''}" data-ki="toggle"></button></div></div>
       <div class="ki-line"><span class="ki-label">${kiIcon('usage')}${kiText('مصرف','Used')}</span><bdi class="ki-num" dir="ltr">${krSize(used)} <small>/ ${limit?krSize(limit):'∞'}</small></bdi></div>
       <div class="ki-bar" data-level="${level}" title="${limit?pct.toFixed(1)+'%':kiText('نامحدود','Unlimited')}"><i style="width:${pct}%"></i></div>
-      <div class="ki-info"><div class="ki-cell"><span class="ki-label">${kiIcon('ips')}${kiText('آی‌پی‌ها','IPs')}</span><b dir="ltr" class="${ipState}" title="${current==null?kiText('مستر در دسترس نیست','Master unavailable'):kiText('آی‌پی‌های یکتا در همهٔ نودها','Unique IPs across nodes')}">${current==null?'—':Number(current)} / ${max||'∞'}</b></div>
+      <div class="ki-info"><div class="ki-cell"><span class="ki-label">${kiIcon('ips')}${kiText('آی‌پی آنلاین','Online IPs')}</span><b dir="ltr" class="${ipState}" title="${current==null?kiText('آمار در دسترس نیست','Activity unavailable'):kiText('آی‌پی‌های دارای ترافیک در ۳۰ ثانیهٔ اخیر / سقف تنظیم‌شده','IPs with traffic in the last 30 seconds / configured limit')}">${current==null?'—':Number(current)} / ${max||'∞'}</b></div>
       <div class="ki-cell"><span class="ki-label">${kiIcon('clock')}${kiText('انقضا','Expiry')}</span><b class="${l.expires_at&&Date.parse(l.expires_at)<=Date.now()?'ki-alert':''}">${kiExpires(l.expires_at)}</b></div></div>`;
     // Keep action buttons and any open menu mounted during periodic stats updates.
     if(!card.lastElementChild){
@@ -7397,17 +7415,22 @@ window.addEventListener('pageshow',e=>{if(e.persisted)krMetersSync()});
 window.addEventListener('offline',krMetersStop);
 window.addEventListener('online',krMetersSync);
 
+async function activityFetch(url){
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8500);
+  try{return await fetch(url,{cache:'no-store',signal:controller.signal})}
+  finally{clearTimeout(timeout)}
+}
 async function loadStats(){
   const request=++krRequest;
   try{
-    const r=await fetch('/stats?window_hours='+krHours,{cache:'no-store'});
+    const r=await activityFetch('/stats?window_hours='+krHours);
     if(r.status===401){showLogin();return}
     if(!r.ok)throw Error();
     const result=await r.json();if(request!==krRequest)return;
     sData=result;
     const svLinks=$m('sv-links');if(svLinks)svLinks.textContent=sData.links_count||0;
     const svUp=$m('sv-uptime');if(svUp)svUp.textContent=sData.uptime||'-';
-    const svOnline=$m('sv-online');if(svOnline)svOnline.textContent=sData.online_users||0;
+    const svOnline=$m('sv-online');if(svOnline)svOnline.textContent=sData.online_users??'—';
     const nb=$m('nb');if(nb)nb.textContent=sData.links_count||0;
     
 // ═══════════════════════════════════════════════════════════
@@ -7415,20 +7438,26 @@ async function loadStats(){
     if($m('t-rq'))$m('t-rq').textContent=(sData.total_requests||0).toLocaleString();
     if($m('t-up'))$m('t-up').textContent=sData.uptime||'-';
     updChart();
-  }catch(e){if(request===krRequest)krMessage(krText('به‌روزرسانی آمار انجام نشد','Stats unavailable'))}
+  }catch(e){if(request===krRequest){
+    const online=$m('sv-online');if(online)online.textContent='—';
+    krMessage(krText('به‌روزرسانی آمار انجام نشد','Stats unavailable'))
+  }}
 }
 
 let kiLoadId=0;
 async function loadLinks(){
   const ticket=++kiLoadId;
   try{
-    const r=await fetch('/api/links',{cache:'no-store'});
+    const r=await activityFetch('/api/links');
     if(r.status===401){showLogin();return}
     if(!r.ok)throw new Error();
     const d=await r.json();
     if(ticket!==kiLoadId)return;
     allLinks=d.links||[];filterLinks();
-  }catch(e){}
+  }catch(e){if(ticket===kiLoadId){
+    for(const l of allLinks)l.active_ips=null;
+    filterLinks();
+  }}
 }
 
 async function chgPw(){
@@ -7710,6 +7739,15 @@ function startPolling(){
   statsInterval=setInterval(()=>{if(isAuthenticated){loadStats();loadLinks();updateNotifBadge()}},12000);
 }
 startPolling();
+function refreshPresence(){if(isAuthenticated&&!document.hidden){loadStats();loadLinks()}}
+document.addEventListener('visibilitychange',refreshPresence);
+window.addEventListener('online',refreshPresence);
+window.addEventListener('offline',()=>{
+  if(!isAuthenticated)return;
+  ++krRequest;++kiLoadId;
+  const el=$m('sv-online');if(el)el.textContent='—';
+  allLinks.forEach(l=>l.active_ips=null);filterLinks();
+});
 
 // ── Panel update notifications (checks GitHub for new releases) ────────
 const PANEL_VERSION_KEY='mmd_panel_last_version';
