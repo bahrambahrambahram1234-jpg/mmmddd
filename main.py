@@ -4120,9 +4120,14 @@ from nodes import (
 
 # ── HTML Panel (Gold/Neon Theme) ─────────────────────────────────────────
 PANEL_HTML = r"""<!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="login-scene">
 <head>
 <meta charset="UTF-8">
+<style>
+html.login-scene,html.login-scene body{background:#08080b;transition:none}
+html.login-scene .bg-fixed,html.login-scene .grid-fixed,html.login-scene .panel-stars{display:none}
+#login-page.login-pending .login-box{visibility:hidden}
+</style>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>エムエムディー Panel</title>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@300;400;500;600;700&family=Vazirmatn:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -4440,12 +4445,23 @@ body[dir="rtl"]{direction:rtl;text-align:right}
 }
 #login-page .login-stars{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 #login-page .ls{
-  position:absolute;border-radius:50%;opacity:.32;
-  background:#dddce4;background-image:linear-gradient(#72efc2 0% 35%,#ceb0ff 65% 100%);
-  background-attachment:fixed;box-shadow:0 0 6px #ffffff29;
-  animation:loginTwinkle 5s ease-in-out infinite;
+  position:absolute;border-radius:50%;opacity:.30;background:#fff;
+  box-shadow:0 0 5px rgba(var(--spark),.76),0 0 11px rgba(var(--spark),.42);
+  animation:loginTwinkle 2.5s ease-in-out infinite;
 }
-@keyframes loginTwinkle{0%,100%{opacity:.17}50%{opacity:.52}}
+@keyframes loginTwinkle{
+  0%,100%{opacity:.10;transform:scale(.85)}
+  50%{opacity:.48;transform:scale(1.15)}
+}
+/* Fine, fading arcs from the top right. No extra animation or assets. */
+#login-page::before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
+  --pitch:clamp(23px,3.85vmin,44px);
+  background:repeating-radial-gradient(circle at 103% -4%,
+    transparent 0,rgba(196,210,231,.12) .85px,transparent 1.8px,transparent var(--pitch));
+  --fade:radial-gradient(circle farthest-corner at 103% -4%,#000 0%,rgba(0,0,0,.88) 32%,rgba(0,0,0,.38) 61%,transparent 85%);
+  -webkit-mask-image:var(--fade);mask-image:var(--fade);
+}
 #login-page .login-wrap{
   position:relative;display:flex;align-items:center;justify-content:center;
   min-height:100vh;min-height:100dvh;width:100%;padding:24px 18px;overflow:hidden;
@@ -4580,7 +4596,7 @@ body[dir="rtl"]{direction:rtl;text-align:right}
 <div class="toast" id="toast"></div>
 
 <!-- LOGIN PAGE -->
-<div id="login-page" style="display:none;width:100%">
+<div id="login-page" class="login-pending" style="width:100%">
   <div class="login-stars" id="login-stars"></div>
   <div class="login-wrap">
     <div class="login-box">
@@ -5333,12 +5349,15 @@ async function checkAuth(){
 
 function showLogin(){
   isAuthenticated=false;
+  document.documentElement.classList.add('login-scene');
+  $m('login-page').classList.remove('login-pending');
   $m('login-page').style.display='';
   $m('dashboard-page').style.display='none';
 }
 
 function showDashboard(){
   isAuthenticated=true;
+  document.documentElement.classList.remove('login-scene');
   $m('login-page').style.display='none';
   $m('dashboard-page').style.display='';
   initChart();
@@ -6594,7 +6613,7 @@ async function importAddrs(source){
     const left = (Math.random() * 100).toFixed(2);
     const dur = (Math.random() * 3 + 2).toFixed(2);
     const delay = (Math.random() * 4).toFixed(2);
-    html += `<span class="ls" style="width:${size}px;height:${size}px;top:${top}%;left:${left}%;animation-duration:${dur}s;animation-delay:${delay}s"></span>`;
+    html += `<span class="ls" style="--spark:${Number(top)<50?'118,248,201':'209,165,255'};width:${size}px;height:${size}px;top:${top}%;left:${left}%;animation-duration:${dur}s;animation-delay:${delay}s"></span>`;
   }
   c.innerHTML = html;
 })();
