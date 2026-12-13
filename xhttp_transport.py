@@ -32,6 +32,7 @@ from main import (
     DEFAULT_PROTOCOL,
     check_and_add_usage,
     ip_seats,
+    presence,
     ip_account_limit,
     save_db,
     _log_connection_event,
@@ -245,6 +246,7 @@ async def _open_tcp_for_session(session_id: str, uid: str, sess: dict, first_chu
     if payload:
         writer.write(payload)
         await writer.drain()
+        presence.traffic(connections.get(sess['conn_id']), len(payload))
     logger.info(f"connect XHTTP[{sess['mode']}] [{session_id[:8]}] -> {address}:{port}")
     if sess.get('closed'):
         writer.close()
@@ -263,6 +265,8 @@ def _downstream_gen(sess: dict):
                 break
             sess["last_seen"] = time.time()
             yield chunk
+            # StreamingResponse resumed after sending the non-empty data chunk.
+            presence.traffic(connections.get(sess['conn_id']), len(chunk))
     return gen()
 
 
@@ -324,16 +328,19 @@ async def packet_up_upload(auth: str, uuid: str, session_id: str, seq: int, requ
             while nxt in sess["seq_buf"]:
                 pending = sess["seq_buf"].pop(nxt)
                 sess["writer"].write(pending)
+                presence.traffic(connections.get(sess['conn_id']), len(pending))
                 nxt += 1
             sess["next_seq"] = nxt
             return {"ok": True, "connected": True}
 
         if seq == sess["next_seq"]:
             sess["writer"].write(body)
+            presence.traffic(connections.get(sess['conn_id']), len(body))
             sess["next_seq"] += 1
             while sess["next_seq"] in sess["seq_buf"]:
                 pending = sess["seq_buf"].pop(sess["next_seq"])
                 sess["writer"].write(pending)
+                presence.traffic(connections.get(sess['conn_id']), len(pending))
                 sess["next_seq"] += 1
         else:
             sess["seq_buf"][seq] = body
@@ -377,6 +384,7 @@ async def stream_up_upload(auth: str, uuid: str, session_id: str, request: Reque
                 continue
 
             writer.write(chunk)
+            presence.traffic(connections.get(sess['conn_id']), len(chunk))
             if writer.transport.get_write_buffer_size() > 2 * 1024 * 1024:
                 await writer.drain()
     except HTTPException:
