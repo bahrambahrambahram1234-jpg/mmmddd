@@ -114,7 +114,7 @@ class Seats:
         except sqlite3.Error:
             raise HTTPException(503, 'IP registry busy') from None
 
-    async def rpc(self, op, uid='', ip='', holder=''):
+    async def rpc(self, op, uid='', ip='', holder='', *, rows=None):
         if self.cfg.get('panel_role','master') == 'master':
             return await self.local(op, uid, ip, holder)
         url = (self.cfg.get('master_url') or '').strip().rstrip('/')
@@ -126,11 +126,11 @@ class Seats:
             if not token or target.scheme != 'https' or not target.hostname or target.username or target.query or target.fragment:
                 raise ValueError()
             response = await asyncio.wait_for(self.http().post(url+'/api/node/ip-seats',
-                json=dict(op=op,uid=uid,ip=ip,holder=holder), headers={'X-Node-Token':token},
+                json=({'op':op,'rows':rows} if rows is not None else dict(op=op,uid=uid,ip=ip,holder=holder)), headers={'X-Node-Token':token},
                 follow_redirects=False,timeout=4), 5)
             response.raise_for_status()
             result = response.json()['result']
-            if (op=='counts' and isinstance(result,dict)) or (op!='counts' and type(result) is bool):
+            if (op in ('counts','presence') and isinstance(result,dict)) or (op not in ('counts','presence') and type(result) is bool):
                 return result
         except (httpx.HTTPError, asyncio.TimeoutError, ValueError, TypeError, KeyError, AttributeError):
             pass
@@ -235,3 +235,115 @@ class Seats:
             self.spawn(self._drop(key,g))
         if self.tasks:
             await asyncio.gather(*list(self.tasks),return_exceptions=True)
+
+
+# Display only: leases/heartbeats, open sockets and protocol headers are NOT traffic.
+# One process per panel, just like the panel's existing in-memory LINKS/connection state.
+PRESENCE_SECONDS = 30
+
+
+class Presence:
+    def __init__(self, seats, clock=time.monotonic):
+        self.seats = seats
+        self.clock = clock
+        self.pending = {}
+        self.recent = {}
+        self._key = secrets.token_bytes(32)
+        self._last_response = None
+        self._read_lock = asyncio.Lock()
+
+    def traffic(self, connection, size):
+        if size <= 0 or not connection or not connection.get('uuid') or not connection.get('ip'):
+            return
+        stamp = self.clock()
+        uid, ip = connection['uuid'], connection['ip']
+        if self.seats.cfg.get('panel_role','master') == 'master':
+            # Hash only once per connection, not on each chunk.
+            key = connection.get('_presence_key')
+            if key is None:
+                key = self._address(uid, ip)
+                connection['_presence_key'] = key
+            self.recent[key] = stamp
+        else:
+            # Coalesce all streams at the node. Send only changed timestamps.
+            self.pending[uid, ip] = stamp
+
+    def _address(self, uid, ip):
+        digest = hmac.new(self._key, (uid+'|'+ip_text(ip)).encode(), hashlib.sha256).hexdigest()
+        return uid, digest
+
+    def accept(self, rows):
+        if not isinstance(rows, list) or len(rows) > 500:
+            raise HTTPException(400, 'Invalid activity report')
+        now = self.clock()
+        updates = {}
+        for row in rows:
+            if not isinstance(row, list) or len(row) != 3:
+                raise HTTPException(400, 'Invalid activity row')
+            uid, ip, age_ms = row
+            if (not isinstance(uid,str) or not 1 <= len(uid) <= 128 or not isinstance(ip,str)
+                    or len(ip)>80 or type(age_ms) is not int or age_ms<0):
+                raise HTTPException(400, 'Invalid activity row')
+            if age_ms >= PRESENCE_SECONDS*1000 or self.seats.limit(uid) is None:
+                continue
+            key = self._address(uid, ip)
+            updates[key] = max(updates.get(key, float('-inf')), now-age_ms/1000)
+        for key, stamp in updates.items():
+            self.recent[key] = max(self.recent.get(key, float('-inf')), stamp)
+        return True
+
+    def prune(self):
+        cutoff = self.clock() - PRESENCE_SECONDS
+        for table in (self.recent, self.pending):
+            for key, stamp in list(table.items()):
+                if stamp <= cutoff:
+                    table.pop(key, None)
+
+    def snapshot(self):
+        self.prune()
+        counts = {}
+        for uid, _ in self.recent:
+            counts[uid] = counts.get(uid, 0) + 1
+        return counts
+
+    async def flush(self):
+        self.prune()
+        if self.seats.cfg.get('panel_role','master') == 'master':
+            self.pending.clear()
+            return
+        self.recent.clear()
+        # Failed reports stay pending until superseded or expired. Never send an
+        # idle connection as new activity after a restart or a network delay.
+        items = list(self.pending.items())
+        for start in range(0,len(items),500):
+            part = items[start:start+500]
+            now = self.clock()
+            rows = [[uid,ip,max(0,int((now-stamp)*1000))] for (uid,ip),stamp in part
+                    if now-stamp < PRESENCE_SECONDS]
+            if rows and not await self.seats.rpc('traffic', rows=rows):
+                break
+            for key, stamp in part:
+                if self.pending.get(key) == stamp:
+                    del self.pending[key]
+
+    async def run(self):
+        while True:
+            await asyncio.sleep(2)
+            try:
+                await self.flush()
+            except HTTPException:
+                pass  # best effort only: this service cannot alter connection limits
+
+    async def counts(self):
+        if self.seats.cfg.get('panel_role','master') == 'master':
+            return self.snapshot()
+        async with self._read_lock:
+            # Only coalesce simultaneous /stats and /api/links polls on a node.
+            if self._last_response and self.clock()-self._last_response[0] < 0.5:
+                return self._last_response[1]
+            try:
+                data = await self.seats.rpc('presence')
+            except HTTPException:
+                data = None
+            self._last_response = self.clock(), data
+            return data
