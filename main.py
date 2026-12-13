@@ -4801,6 +4801,17 @@ html:not(.login-scene) body:not(.light-mode) #dashboard-page #sv-online{text-sha
 @media(prefers-reduced-motion:reduce){
   html:not(.login-scene) body:not(.light-mode) #dashboard-page :is(.card,.stat-card,.d-card,.m-card,.dash-info-card,.alerts-box,.cs-fill){transition:none;transform:none;animation:none}
 }
+/* Karasu: tighter dashboard heading and a soft glow behind the crow only. */
+#page-dashboard.active{margin-top:-16px}
+#page-dashboard.active > .page-header{margin-bottom:10px}
+@media(max-width:768px){
+  #page-dashboard.active{margin-top:-8px}
+  #page-dashboard.active > .page-header{margin-bottom:8px}
+}
+#dashboard-page .main > div:first-child:has(+ #page-dashboard.active) > img[alt="Karasu"]{
+  filter:drop-shadow(-5px -3px 11px rgba(37,232,177,.16))
+         drop-shadow(5px 4px 13px rgba(174,118,255,.20)) !important;
+}
 </style>
 </head>
 <body>
