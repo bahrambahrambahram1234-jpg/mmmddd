@@ -255,6 +255,7 @@ notified_uids = set()
 
 SESSION_COOKIE = "ren_session"
 SESSION_TTL = 60 * 60 * 24 * 7
+PANEL_IDLE_SECONDS = 15 * 60
 UNLIMITED_QUOTA_BYTES = 53687091200000
 # پورت همیشه ثابت روی 443 است — دیگه قابل تغییر توسط کاربر نیست
 DEFAULT_PORT = 443
@@ -759,6 +760,7 @@ def init_db():
         );
     """)
     conn.commit()
+    ensure_panel_idle_column(conn)
     # Migrate older DBs created before protocol/fingerprint/alpn/port existed
     existing_cols = {row["name"] for row in conn.execute("PRAGMA table_info(links)").fetchall()}
     for col, ddl in (
@@ -937,26 +939,49 @@ async def create_session() -> str:
     token = secrets.token_urlsafe(32)
     conn = get_db()
     try:
-        conn.execute("INSERT INTO sessions (token, expires_at) VALUES (?, ?)", (token, time.time() + SESSION_TTL))
+        save_new_panel_session(conn, token)
         conn.commit()
     finally:
         conn.close()
     return token
 
-async def is_valid_session(token: str | None) -> bool:
+def ensure_panel_idle_column(conn):
+    # Do not infer activity from a pre-upgrade session's seven-day expiry.
+    with conn:
+        conn.execute('BEGIN IMMEDIATE')
+        if not any(r['name'] == 'idle_until' for r in conn.execute('PRAGMA table_info(sessions)')):
+            conn.execute('ALTER TABLE sessions ADD COLUMN idle_until REAL')
+
+
+def save_new_panel_session(conn, token):
+    now = time.time()
+    conn.execute('INSERT INTO sessions(token,expires_at,idle_until) VALUES (?,?,?)',
+                 (token, now + SESSION_TTL, now + PANEL_IDLE_SECONDS))
+
+
+def panel_remaining(token: str | None, activity_age_ms: int | None = None) -> float:
+    # Only an explicit foreground interaction can extend the idle deadline.
+    # Polls, initial page checks and log messages are strictly read-only.
     if not token:
-        return False
+        return 0.0
     conn = get_db()
     try:
-        cur = conn.execute("SELECT expires_at FROM sessions WHERE token = ?", (token,))
-        row = cur.fetchone()
-        if row is None or row["expires_at"] < time.time():
-            conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+        if activity_age_ms is not None:
+            conn.execute('BEGIN IMMEDIATE')
+            now = time.time()
+            deadline = now + PANEL_IDLE_SECONDS - max(0, activity_age_ms) / 1000.0
+            conn.execute('UPDATE sessions SET idle_until=MAX(idle_until,?) '
+                         'WHERE token=? AND expires_at>? AND idle_until>?',
+                         (deadline, token, now, now))
             conn.commit()
-            return False
-        return True
+        row = conn.execute('SELECT MIN(expires_at,idle_until) AS deadline FROM sessions WHERE token=?', (token,)).fetchone()
+        return max(0.0, row['deadline'] - time.time()) if row and row['deadline'] else 0.0
     finally:
         conn.close()
+
+
+async def is_valid_session(token: str | None) -> bool:
+    return panel_remaining(token) > 0
 
 async def destroy_session(token: str | None):
     if token:
@@ -970,7 +995,8 @@ async def destroy_session(token: str | None):
 async def clear_expired_sessions():
     conn = get_db()
     try:
-        conn.execute("DELETE FROM sessions WHERE expires_at < ?", (time.time(),))
+        now = time.time()
+        conn.execute("DELETE FROM sessions WHERE expires_at <= ? OR idle_until IS NULL OR idle_until <= ?", (now, now))
         conn.commit()
     finally:
         conn.close()
@@ -1855,8 +1881,21 @@ async def api_logout(request: Request):
 
 @app.get("/api/me")
 async def api_me(request: Request):
-    token = request.cookies.get(SESSION_COOKIE)
-    return {"authenticated": await is_valid_session(token)}
+    left = panel_remaining(request.cookies.get(SESSION_COOKIE))
+    return JSONResponse({"authenticated": left > 0, "idleMs": int(left * 1000)},
+                        headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/panel-activity")
+async def panel_activity(request: Request):
+    # A delayed trailing event must not count the batching delay as activity.
+    age = request.headers.get('x-panel-activity-ms', '')
+    if not age.isascii() or not age.isdigit() or len(age) > 6 or int(age) >= PANEL_IDLE_SECONDS * 1000:
+        raise HTTPException(status_code=400, detail='Invalid activity interval')
+    left = panel_remaining(request.cookies.get(SESSION_COOKIE), int(age))
+    if not left:
+        raise HTTPException(status_code=401, detail='Login required')
+    return JSONResponse({"idleMs": int(left * 1000)}, headers={"Cache-Control": "no-store"})
 
 @app.get("/api/version")
 async def api_version():
@@ -1887,7 +1926,7 @@ async def api_change_password(request: Request, _=Depends(require_auth)):
     try:
         conn.execute("DELETE FROM sessions")
         if current_token:
-            conn.execute("INSERT INTO sessions (token, expires_at) VALUES (?, ?)", (current_token, time.time() + SESSION_TTL))
+            save_new_panel_session(conn, current_token)
         conn.commit()
     finally:
         conn.close()
@@ -2436,6 +2475,9 @@ async def ws_live_logs(websocket: WebSocket, token: str | None = None):
         while True:
             await asyncio.sleep(0.5)
             curr = list(log_queue)
+            if len(curr) > last_idx and not await is_valid_session(token):
+                await websocket.close(code=1008, reason="Login required")
+                return
             if len(curr) > last_idx:
                 for idx in range(last_idx, len(curr)):
                     await websocket.send_text(curr[idx])
@@ -4127,6 +4169,8 @@ PANEL_HTML = r"""<!DOCTYPE html>
 html.login-scene,html.login-scene body{background:#08080b;transition:none}
 html.login-scene .bg-fixed,html.login-scene .grid-fixed,html.login-scene .panel-stars{display:none}
 #login-page.login-pending .login-box{visibility:hidden}
+html.idle-check{background:#08080b}
+html.idle-check body,html.login-scene .mo,html.login-scene .toast{visibility:hidden!important}
 </style>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>エムエムディー Panel</title>
@@ -4638,11 +4682,11 @@ body[dir="rtl"]{direction:rtl;text-align:right}
         <div class="login-sub">Enter your password to continue</div>
       </div>
       <div class="fg">
-        <label class="fl">PASSWORD</label>
-        <input class="fi" type="password" id="login-pw" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()">
+        <label class="fl" for="login-pw">PASSWORD</label>
+        <input class="fi" type="password" id="login-pw" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" readonly data-lpignore="true" data-1p-ignore data-bwignore aria-describedby="login-err" placeholder="" onkeydown="if(event.key==='Enter')doLogin()">
       </div>
       <button class="btn btn-gold" onclick="doLogin()" style="width:100%;justify-content:center;padding:12px;margin-top:6px">LOGIN</button>
-      <div id="login-err" style="color:var(--red);font-size:12px;margin-top:10px;text-align:center;display:none">Invalid password</div>
+      <div id="login-err" role="alert" style="color:var(--red);font-size:12px;margin-top:10px;text-align:center;display:none">Invalid password</div>
     </div>
   </div>
 </div>
@@ -5358,6 +5402,7 @@ function setLang(l){
 }
 
 function connectLogsWS(){
+  if(!isAuthenticated)return;
   if(logsWS){try{logsWS.close()}catch(e){}}
   const protocol=location.protocol==='https:'?'wss:':'ws:';
   const token=document.cookie.split('; ').find(r=>r.startsWith('ren_session='))?.split('=')[1];
@@ -5371,25 +5416,131 @@ function connectLogsWS(){
   logsWS.onclose=function(){setTimeout(connectLogsWS,5000)};
 }
 
+// Karasu: the server enforces both the inactivity limit and the original hard expiry.
+const panelIdle = (()=>{
+  const limit=15*60*1000, batch=10000;
+  let end=0, timer=0, pending=0, latest=0, sent=0, generation=0, checking=false;
+  function stop(){
+    ++generation;clearTimeout(timer);clearTimeout(pending);
+    checking=false;end=latest=sent=pending=0;
+    document.documentElement.classList.remove('idle-check');
+  }
+  function arm(ms){
+    clearTimeout(timer);
+    end=Date.now()+Math.min(limit,Math.max(0,ms));
+    timer=setTimeout(check,Math.max(0,end-Date.now()));
+  }
+  function begin(ms=limit){stop();arm(ms)}
+  async function check(){
+    if(!isAuthenticated||checking)return;
+    // A different tab may still be in use. Hide private UI while checking.
+    checking=true;
+    document.documentElement.classList.add('idle-check');
+    const g=generation;
+    const timeout=setTimeout(()=>{if(g===generation&&checking)showLogin()},6000);
+    try{
+      const res=await fetch('/api/me',{cache:'no-store'});
+      const state=await res.json();
+      if(g!==generation)return;
+      if(!res.ok||!state.authenticated||!(state.idleMs>0)){showLogin();return}
+      arm(state.idleMs);
+    }catch(_){if(g===generation)showLogin()}
+    finally{
+      clearTimeout(timeout);
+      if(g===generation){checking=false;document.documentElement.classList.remove('idle-check')}
+    }
+  }
+  async function flush(){
+    clearTimeout(pending);pending=0;
+    if(!isAuthenticated||checking||!latest)return;
+    const now=Date.now(), age=Math.max(0,now-latest);
+    if(now>=end||age>=limit){check();return}
+    const g=generation,eventAt=latest;
+    sent=now;
+    try{
+      const res=await fetch('/api/panel-activity',{method:'POST',keepalive:true,cache:'no-store',
+        headers:{'X-Panel-Activity-Ms':String(age)}});
+      if(g!==generation)return;
+      if(res.status===401){showLogin();return}
+      if(!res.ok)throw Error();
+      const state=await res.json();
+      if(g===generation&&!checking&&eventAt===latest&&Number.isFinite(state.idleMs))
+        arm(Math.min(state.idleMs,Math.max(0,eventAt+limit-Date.now())));
+    }catch(_){
+      if(g===generation&&isAuthenticated&&!pending&&Date.now()<end)
+        pending=setTimeout(flush,15000);
+    }
+  }
+  function interaction(e){
+    if(!e.isTrusted||!isAuthenticated||checking||document.hidden)return;
+    const now=Date.now();
+    if(now>=end){check();return}
+    latest=now;arm(limit);
+    if(now-sent>=batch)flush();
+    else if(!pending)pending=setTimeout(flush,batch-(now-sent));
+  }
+  for(const type of ['pointerdown','pointermove','touchstart','touchmove','keydown','wheel','click'])
+    document.addEventListener(type,interaction,{capture:true,passive:true});
+  function resume(){if(isAuthenticated&&Date.now()>=end)check()}
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){if(pending)flush()}else resume();
+  });
+  window.addEventListener('pagehide',()=>{if(pending)flush()});
+  window.addEventListener('focus',resume);
+  window.addEventListener('pageshow',e=>{if(e.persisted&&isAuthenticated)check();else resume()});
+  return {begin,stop};
+})();
+
+// A saved entry alone must never be sufficient to submit this form.
+const manualEntry=(()=>{
+  const field=$m('login-pw');
+  let edited=false;
+  function clear(){field.value='';edited=false;field.readOnly=true}
+  function unlock(){if(field.readOnly){field.value='';field.readOnly=false}}
+  function autoFilled(){return [':autofill',':-webkit-autofill'].some(s=>{try{return field.matches(s)}catch(_){return false}})}
+  field.addEventListener('focus',unlock);
+  field.addEventListener('pointerdown',unlock);
+  field.addEventListener('blur',()=>{if(!field.value)clear()});
+  field.addEventListener('input',e=>{
+    if(autoFilled()||!e.isTrusted||!['insertText','insertCompositionText','insertFromComposition','insertFromPaste','deleteContentBackward','deleteContentForward','deleteByCut'].includes(e.inputType)){
+      field.value='';edited=false;return;
+    }
+    edited=!!field.value;
+    $m('login-err').style.display='none';
+  });
+  window.addEventListener('pageshow',e=>{if(e.persisted)clear()});
+  function ready(){
+    if(edited&&field.value&&!autoFilled())return true;
+    clear();field.focus();unlock();
+    const err=$m('login-err');err.textContent='رمز را خودتان وارد کنید.';err.style.display='block';return false;
+  }
+  return {clear,ready};
+})();
+
 async function checkAuth(){
   try{
-    const r=await fetch('/api/me');
+    const r=await fetch('/api/me',{cache:'no-store'});
     const d=await r.json();
-    if(d.authenticated)showDashboard();
+    if(d.authenticated&&d.idleMs>0)showDashboard(d.idleMs);
     else showLogin();
   }catch(e){showLogin()}
 }
 
 function showLogin(){
   isAuthenticated=false;
+  panelIdle.stop();manualEntry.clear();
+  if(logsWS){logsWS.onclose=null;logsWS.close();logsWS=null}
+  document.querySelectorAll('.mo.show').forEach(el=>el.classList.remove('show'));
+  $m('login-err').style.display='none';
   document.documentElement.classList.add('login-scene');
   $m('login-page').classList.remove('login-pending');
   $m('login-page').style.display='';
   $m('dashboard-page').style.display='none';
 }
 
-function showDashboard(){
+function showDashboard(remaining){
   isAuthenticated=true;
+  panelIdle.begin(remaining);manualEntry.clear();
   document.documentElement.classList.remove('login-scene');
   $m('login-page').style.display='none';
   $m('dashboard-page').style.display='';
@@ -5405,7 +5556,11 @@ function showDashboard(){
   connectLogsWS();
 }
 
+let submittingLogin=false;
 async function doLogin(){
+  if(submittingLogin||!manualEntry.ready())return;
+  submittingLogin=true;
+  $m('login-err').textContent='Invalid password';
   const pw=$m('login-pw').value;
   $m('login-err').style.display='none';
   try{
@@ -5413,6 +5568,7 @@ async function doLogin(){
     if(r.ok){$m('login-pw').value='';showDashboard()}
     else $m('login-err').style.display='block';
   }catch(e){$m('login-err').style.display='block'}
+  finally{submittingLogin=false}
 }
 
 async function doLogout(){
