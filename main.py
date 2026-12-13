@@ -498,8 +498,8 @@ BOT_I18N = {
         "stats": (
             "<b>📊 Server Status Dashboard</b>\n\n"
             "🌐 <b>Domain:</b> <code>{domain}</code>\n"
-            "🔋 <b>CPU:</b> <code>{cpu:.1f}%</code>\n"
-            "💾 <b>Memory:</b> <code>{mem:.1f}%</code>\n"
+            "🔋 <b>CPU:</b> <code>{cpu}</code>\n"
+            "💾 <b>Memory:</b> <code>{mem}</code>\n"
             "⏱ <b>Uptime:</b> <code>{uptime}</code>\n"
             "👥 <b>Active Connections:</b> <code>{active}</code>\n"
             "📈 <b>Total Traffic:</b> <code>{traffic} MB</code>\n"
@@ -581,8 +581,8 @@ BOT_I18N = {
         "stats": (
             "<b>📊 وضعیت سرور</b>\n\n"
             "🌐 <b>دامنه:</b> <code>{domain}</code>\n"
-            "🔋 <b>پردازنده:</b> <code>{cpu:.1f}%</code>\n"
-            "💾 <b>رم:</b> <code>{mem:.1f}%</code>\n"
+            "🔋 <b>پردازنده:</b> <code>{cpu}</code>\n"
+            "💾 <b>رم:</b> <code>{mem}</code>\n"
             "⏱ <b>آپ‌تایم:</b> <code>{uptime}</code>\n"
             "👥 <b>اتصالات فعال:</b> <code>{active}</code>\n"
             "📈 <b>ترافیک کل:</b> <code>{traffic} MB</code>\n"
@@ -1026,11 +1026,202 @@ async def keep_alive():
         except Exception:
             pass
 
+# Karasu 05: one shared sampler per server worker. No per-request CPU sleeps.
+from pathlib import Path as _MetricPath
+
+_kr_sample = None
+_kr_sampler = None
+
+
+def _kr_read(path):
+    try:
+        return path.read_text(encoding='ascii').strip()
+    except (OSError, UnicodeError):
+        return ''
+
+
+def _kr_ancestors(root, relative):
+    # Namespaced cgroups often expose '/' even when mounted below a host slice.
+    parts = _MetricPath(relative.lstrip('/')).parts
+    p = root.joinpath(*parts) if '..' not in parts else root
+    if not p.is_dir():
+        p = root
+    result = [p]
+    while p != root:
+        p = p.parent
+        result.append(p)
+    return result
+
+
+def _kr_groups(root=_MetricPath('/sys/fs/cgroup'), proc=_MetricPath('/proc/self/cgroup')):
+    # Unified cgroup v2, legacy v1 and mixed controller layouts.
+    scopes = {}
+    for line in _kr_read(proc).splitlines():
+        fields = line.split(':', 2)
+        if len(fields) != 3:
+            continue
+        _, names, subpath = fields
+        if not names:
+            tree = root if (root/'cgroup.controllers').exists() else root/'unified'
+            if tree.is_dir():
+                scopes['v2'] = _kr_ancestors(tree, subpath)
+        else:
+            for key in names.split(','):
+                if key not in ('cpu', 'cpuacct', 'cpuset', 'memory'):
+                    continue
+                for name in (key, names, ','.join(reversed(names.split(',')))):
+                    if (root/name).is_dir():
+                        scopes[key] = _kr_ancestors(root/name, subpath)
+                        break
+    return scopes
+
+
+def _kr_cores(mask):
+    count = 0
+    for item in mask.split(','):
+        if not item:
+            continue
+        rng = item.split('-')
+        count += int(rng[-1]) - int(rng[0]) + 1
+    return count
+
+
+def _kr_cpu_source(groups):
+    # A finite quota is in cpu-seconds per wall second, including fractional CPUs.
+    unified = 'cpu' not in groups
+    paths = groups.get('cpu') or groups.get('v2', [])
+    capacity = psutil.cpu_count(logical=True) or os.cpu_count() or 1
+    ceilings = []
+    for p in paths:
+        if unified:
+            pair = _kr_read(p/'cpu.max').split()
+            if len(pair) != 2 or pair[0] == 'max':
+                continue
+            quota, period = map(int, pair)
+        else:
+            quota = int(_kr_read(p/'cpu.cfs_quota_us') or -1)
+            period = int(_kr_read(p/'cpu.cfs_period_us') or 0)
+        if quota > 0 and period > 0:
+            ceilings.append(quota / period)
+    for p in groups.get('cpuset', paths):
+        mask = _kr_read(p/'cpuset.cpus.effective') or _kr_read(p/'cpuset.effective_cpus') or _kr_read(p/'cpuset.cpus')
+        permitted = _kr_cores(mask)
+        if 0 < permitted < capacity:
+            ceilings.append(permitted)
+    if paths and ceilings:
+        cpus = min(capacity, *ceilings)
+        if unified:
+            data = dict(row.split() for row in _kr_read(paths[0]/'cpu.stat').splitlines())
+            seconds = int(data['usage_usec']) / 1_000_000
+        else:
+            usage = groups.get('cpuacct', paths)[0] / 'cpuacct.usage'
+            seconds = int(_kr_read(usage)) / 1_000_000_000
+        return ('cgroup', cpus, seconds)
+    # Host or VM: psutil's aggregate times, not the panel process or a remote node.
+    return ('host', capacity, psutil.cpu_times()._asdict())
+
+
+def _kr_cpu_delta(before, current, elapsed):
+    if not before or before[:2] != current[:2] or elapsed < 0.25 or elapsed > 6:
+        return None
+    scope, cpus, latest = current
+    old = before[2]
+    if scope == 'cgroup':
+        if latest < old:
+            return None
+        percent = 100 * (latest - old) / (elapsed * cpus)
+    else:
+        # Linux reports guest times twice; iowait, like idle, is not busy time.
+        diff = {k: max(0.0, v - old[k]) for k, v in latest.items()
+                if k not in ('guest', 'guest_nice')}
+        total = sum(diff.values())
+        if total <= 0:
+            return None
+        percent = 100 * (total - diff['idle'] - diff.get('iowait', 0)) / total
+    return round(min(100.0, max(0.0, percent)), 1)
+
+
+def _kr_memory(groups):
+    unified = 'memory' not in groups
+    paths = groups.get('memory') or groups.get('v2', [])
+    limits = []
+    for p in paths:
+        raw = _kr_read(p/('memory.max' if unified else 'memory.limit_in_bytes'))
+        if raw not in ('', 'max') and 0 < int(raw) < 2**60:
+            limits.append(int(raw))
+    if limits:
+        # Same cgroup as the panel, including charged cache. Swap is not added.
+        used = int(_kr_read(paths[0]/('memory.current' if unified else 'memory.usage_in_bytes')))
+        total = min(limits)
+        scope = 'cgroup'
+    else:
+        vm = psutil.virtual_memory()
+        total = vm.total
+        used = total - vm.available
+        scope = 'host'
+    if total <= 0 or used < 0:
+        raise ValueError('invalid RAM counters')
+    return dict(memory_percent=round(min(100.0, 100 * used / total), 1),
+                memory_used=used, memory_total=total, memory_scope=scope)
+
+
+def _kr_collect(previous, groups):
+    values = {'cpu_percent': None, 'memory_percent': None}
+    cpu = None
+    try:
+        cpu = _kr_cpu_source(groups)
+        stamp = time.monotonic()
+        values.update(cpu_scope=cpu[0], cpu_cores=cpu[1])
+        if previous:
+            dt = stamp - previous[0]
+            values.update(cpu_percent=_kr_cpu_delta(previous[1], cpu, dt), cpu_seconds=round(dt, 2))
+    except (OSError, ValueError, KeyError, psutil.Error, NotImplementedError):
+        cpu = None
+        stamp = time.monotonic()
+    try:
+        values.update(_kr_memory(groups))
+    except (OSError, ValueError, psutil.Error, NotImplementedError):
+        pass
+    return (stamp, cpu), values
+
+
+async def _kr_sample_loop():
+    global _kr_sample
+    previous = None
+    groups = None
+    refresh_at = 0.0
+    while True:
+        start = time.monotonic()
+        try:
+            if groups is None or start >= refresh_at:
+                groups = await asyncio.to_thread(_kr_groups)
+                refresh_at = start + 60
+            previous, values = await asyncio.to_thread(_kr_collect, previous, groups)
+            _kr_sample = (previous[0], values)
+        except Exception as exc:
+            logger.warning('Resource reading unavailable: %s', type(exc).__name__)
+            previous = groups = _kr_sample = None
+        await asyncio.sleep(max(.25, 2 - (time.monotonic() - start)))
+
+
+def _kr_current():
+    snap = _kr_sample
+    if snap is None or time.monotonic() - snap[0] > 6:
+        return {'cpu_percent': None, 'memory_percent': None}
+    return dict(snap[1], sample_age=round(time.monotonic() - snap[0], 2))
+
+
+@app.get('/api/dashboard/resources')
+async def dashboard_resources(_=Depends(require_auth)):
+    return JSONResponse(_kr_current(), headers={'Cache-Control': 'private, no-store'})
+
+
 @app.on_event("startup")
 async def startup():
     global http_client
     init_db()
-    global _dashboard_task, _dashboard_stop
+    global _dashboard_task, _dashboard_stop, _kr_sampler
+    _kr_sampler = asyncio.create_task(_kr_sample_loop())
     _dashboard_stop = asyncio.Event()
     try:
         _dashboard_restore()
@@ -1055,6 +1246,9 @@ async def startup():
 
 @app.on_event("shutdown")
 async def shutdown():
+    if _kr_sampler:
+        _kr_sampler.cancel()
+        await asyncio.gather(_kr_sampler, return_exceptions=True)
     if _dashboard_task:
         _dashboard_stop.set()
         await _dashboard_task
@@ -1576,16 +1770,17 @@ async def get_internal_stats():
         "uptime": uptime(),
         "links_count": len(LINKS),
         "domain": get_domain(),
-        "cpu_percent": psutil.cpu_percent(interval=0.1),
-        "memory_percent": psutil.virtual_memory().percent,
+        **{key: value for key, value in _kr_current().items() if key in ("cpu_percent", "memory_percent")},
     }
 
 def make_stats_text(s_data) -> str:
+    def metric(value):
+        return "—" if value is None else f"{value:.1f}%"
     return L(
         "stats",
         domain=s_data.get("domain", "-"),
-        cpu=s_data.get("cpu_percent", 0),
-        mem=s_data.get("memory_percent", 0),
+        cpu=metric(s_data.get("cpu_percent")),
+        mem=metric(s_data.get("memory_percent")),
         uptime=s_data.get("uptime", "-"),
         active=s_data.get("active_connections", 0),
         traffic=s_data.get("total_traffic_mb", 0),
@@ -2307,8 +2502,7 @@ async def get_stats(_=Depends(require_auth), window_hours: int = 24):
         "recent_errors": list(error_logs)[-10:],
         "links_count": len(LINKS),
         "domain": get_domain(),
-        "cpu_percent": psutil.cpu_percent(interval=0.1),
-        "memory_percent": psutil.virtual_memory().percent,
+        **{key: value for key, value in _kr_current().items() if key in ("cpu_percent", "memory_percent")},
         "hourly_traffic": dict(hourly_traffic),
         "dashboard": _dashboard_window(window_hours),
     }
@@ -4916,10 +5110,25 @@ html:not(.login-scene) body:not(.light-mode) #dashboard-page #sv-online{text-sha
   html:not(.login-scene) body:not(.light-mode) #dashboard-page :is(.card,.stat-card,.d-card,.m-card,.dash-info-card,.alerts-box,.cs-fill){transition:none;transform:none;animation:none}
 }
 /* Karasu: tighter dashboard heading and a soft glow behind the crow only. */
-#page-dashboard.active{margin-top:-16px}
-#page-dashboard.active > .page-header{margin-bottom:10px}
+#page-dashboard.active{margin-top:-20px}
+#page-dashboard.active > .page-header{margin-bottom:9px}
+#page-dashboard .circle-val{direction:ltr;font-variant-numeric:tabular-nums;letter-spacing:-.025em}
+#page-dashboard .cs-fill{stroke-dasharray:100;stroke-dashoffset:100;opacity:0}
+#page-dashboard .circle-stat{cursor:help;outline-offset:3px;border-radius:50%}
+#page-dashboard .dash-circles{position:relative;z-index:2}
+#page-dashboard .kr-reading{display:none;position:absolute;z-index:5;top:calc(100% + 5px);width:185px;inset-inline-end:0;color:var(--text);border:1px solid var(--border);background:var(--surface);box-shadow:0 8px 24px #0003;border-radius:12px;font-size:12px;line-height:1.8;padding:9px 11px;text-align:center;pointer-events:none;direction:ltr}
+#page-dashboard .circle-stat:first-child .kr-reading{left:50%;right:auto;transform:translateX(-50%)}
+#page-dashboard .circle-stat:is(:focus-visible,:focus-within) .kr-reading{display:block}
+@media(hover:hover){#page-dashboard .circle-stat:hover .kr-reading{display:block}}
 @media(max-width:768px){
-  #page-dashboard.active{margin-top:-8px}
+ #page-dashboard .dash-stats{grid-template-columns:minmax(0,1fr)}
+ #page-dashboard #cpu-v,#page-dashboard #mem-v{font-size:19px!important;line-height:1.3}
+ #page-dashboard .circle-stat .kr-reading{width:158px}
+ #page-dashboard .circle-stat:first-child .kr-reading{inset-inline-start:0;inset-inline-end:auto;transform:none}
+}
+
+@media(max-width:768px){
+  #page-dashboard.active{margin-top:-10px}
   #page-dashboard.active > .page-header{margin-bottom:8px}
 }
 #dashboard-page .main > div:first-child:has(+ #page-dashboard.active) > img[alt="Karasu"]{
@@ -5162,7 +5371,6 @@ body.light-mode #page-inbounds{--ki-copy:#007754;--ki-sub:#7235bd;--ki-qr:#0066a
       <div class="page-header">
         <div>
           <div class="page-title" data-en="Dashboard" data-fa="داشبورد">Dashboard</div>
-          <div class="page-sub" id="last-up">-</div>
         </div>
       </div>
 
@@ -5193,23 +5401,25 @@ body.light-mode #page-inbounds{--ki-copy:#007754;--ki-sub:#7235bd;--ki-qr:#0066a
           </div>
         </div>
         <div class="dash-circles">
-          <div class="circle-stat">
+          <div class="circle-stat" role="img" tabindex="0">
             <svg viewBox="0 0 100 100">
               <circle class="cs-bg" cx="50" cy="50" r="42"/>
-              <circle class="cs-fill" cx="50" cy="50" r="42" id="cpu-circle" stroke="#4ade80"/>
+              <circle class="cs-fill" cx="50" cy="50" r="42" pathLength="100" id="cpu-circle" stroke="#4ade80"/>
             </svg>
+            <span class="kr-reading" aria-hidden="true"></span>
             <div class="circle-center">
-              <div class="circle-val" id="cpu-v">-%</div>
+              <div class="circle-val" id="cpu-v">—</div>
               <div class="circle-label" data-en="CPU" data-fa="CPU">CPU</div>
             </div>
           </div>
-          <div class="circle-stat">
+          <div class="circle-stat" role="img" tabindex="0">
             <svg viewBox="0 0 100 100">
               <circle class="cs-bg" cx="50" cy="50" r="42"/>
-              <circle class="cs-fill" cx="50" cy="50" r="42" id="mem-circle" stroke="#fbbf24"/>
+              <circle class="cs-fill" cx="50" cy="50" r="42" pathLength="100" id="mem-circle" stroke="#fbbf24"/>
             </svg>
+            <span class="kr-reading" aria-hidden="true"></span>
             <div class="circle-center">
-              <div class="circle-val" id="mem-v">-%</div>
+              <div class="circle-val" id="mem-v">—</div>
               <div class="circle-label" data-en="RAM" data-fa="RAM">RAM</div>
             </div>
           </div>
@@ -5845,7 +6055,7 @@ function setLang(l){
     if(v)el.placeholder=v;
   });
   filterLinks();
-  updChartColors();updChart();
+  krShowMeters(krMeterSample);updChartColors();updChart();
 }
 
 function connectLogsWS(){
@@ -5974,7 +6184,7 @@ async function checkAuth(){
 }
 
 function showLogin(){
-  isAuthenticated=false;
+  isAuthenticated=false;krMetersStop();
   panelIdle.stop();manualEntry.clear();krLogin.reset();krLogin.render();
   if(logsWS){logsWS.onclose=null;logsWS.close();logsWS=null}
   document.querySelectorAll('.mo.show').forEach(el=>el.classList.remove('show'));
@@ -5991,6 +6201,7 @@ function showDashboard(remaining){
   document.documentElement.classList.remove('login-scene');
   $m('login-page').style.display='none';
   $m('dashboard-page').style.display='';
+  krMetersSync();
   initChart();
   loadStats();
   loadLinks();
@@ -6091,6 +6302,7 @@ function switchPage(id){
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   const target=$m('page-'+id);
   if(target)target.classList.add('active');
+  krMetersSync();
   document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.page===id));
 }
 
@@ -7000,6 +7212,63 @@ document.addEventListener('change',function(e){
   }
 });
 
+// A lightweight refresh for rings only. A failed read is never displayed as 0%.
+let krMeterTimer, krMeterExpiry, krMeterFetch, krMeterSample=null;
+function krMetersVisible(){return isAuthenticated&&!document.hidden&&$m('page-dashboard').classList.contains('active')}
+function krShowMeters(data){
+  const trm=(fa,en)=>lang==='fa'?fa:en;
+  const scope=s=>s==='cgroup'?trm('کانتینر','Container'):trm('میزبان پنل','Panel host');
+  for(const id of ['cpu','mem']){
+    const isCPU=id==='cpu',value=isCPU?data?.cpu_percent:data?.memory_percent;
+    const valid=Number.isFinite(value)&&value>=0&&value<=100;
+    const number=$m(id+'-v'),arc=$m(id+'-circle'),box=arc.closest('.circle-stat');
+    const color=!valid?'var(--text3)':value>80?'#f87171':isCPU?(value>50?'#fbbf24':'#4ade80'):(value>50?'#f59e0b':'#fbbf24');
+    const text=valid?value.toFixed(1).replace(/\.0$/,'')+'%':'—';
+    number.textContent=text;number.style.color=arc.style.color=arc.style.stroke=color;
+    arc.style.opacity=valid&&value>0?'1':'0';
+    arc.style.strokeDashoffset=String(100-(valid?value:0));
+    const name=isCPU?'CPU':'RAM';
+    let desc=trm('هنوز دادهٔ تازه‌ای در دسترس نیست','No fresh reading yet');
+    if(valid){
+      desc=scope(isCPU?data.cpu_scope:data.memory_scope);
+      if(isCPU)desc+=` · ${data.cpu_cores} vCPU · ${trm('میانگین','Average')} ${data.cpu_seconds} s`;
+      else desc+=` · ${krSize(data.memory_used)} / ${krSize(data.memory_total)} · `+(data.memory_scope==='cgroup'?trm('شامل کش','Includes cache'):trm('کل منهای حافظهٔ در دسترس','Total minus available'));
+    }
+    box.setAttribute('aria-label',name+' '+text+' · '+desc);
+    box.querySelector('.kr-reading').textContent=desc;
+  }
+}
+function krMetersStop(){
+  clearInterval(krMeterTimer);clearTimeout(krMeterExpiry);krMeterTimer=null;
+  krMeterFetch?.abort();krMeterFetch=null;krMeterSample=null;krShowMeters(null);
+}
+async function krMeterPoll(){
+  if(!krMetersVisible()||krMeterFetch)return;
+  const ctrl=new AbortController();krMeterFetch=ctrl;
+  const started=performance.now(),timer=setTimeout(()=>ctrl.abort(),4200);
+  try{
+    const r=await fetch('/api/dashboard/resources',{cache:'no-store',signal:ctrl.signal});
+    if(krMeterFetch!==ctrl)return;
+    if(r.status===401){showLogin();return}
+    if(!r.ok)throw Error();
+    const fresh=await r.json();
+    if(krMeterFetch!==ctrl||!krMetersVisible())return;
+    if(!Number.isFinite(fresh.sample_age)||fresh.sample_age+(performance.now()-started)/1000>6)throw Error();
+    clearTimeout(krMeterExpiry);krMeterSample=fresh;krShowMeters(fresh);
+    krMeterExpiry=setTimeout(()=>{krMeterSample=null;krShowMeters(null)},6000-1000*fresh.sample_age-(performance.now()-started));
+  }catch(e){if(krMeterFetch===ctrl){krMeterSample=null;krShowMeters(null)}}
+  finally{clearTimeout(timer);if(krMeterFetch===ctrl)krMeterFetch=null}
+}
+function krMetersSync(){
+  krMetersStop();
+  if(krMetersVisible()){krMeterPoll();krMeterTimer=setInterval(krMeterPoll,2000)}
+}
+document.addEventListener('visibilitychange',krMetersSync);
+window.addEventListener('pagehide',krMetersStop);
+window.addEventListener('pageshow',e=>{if(e.persisted)krMetersSync()});
+window.addEventListener('offline',krMetersStop);
+window.addEventListener('online',krMetersSync);
+
 async function loadStats(){
   const request=++krRequest;
   try{
@@ -7017,30 +7286,6 @@ async function loadStats(){
     if($m('t-tr'))$m('t-tr').textContent=(sData.total_traffic_mb||0)+' MB';
     if($m('t-rq'))$m('t-rq').textContent=(sData.total_requests||0).toLocaleString();
     if($m('t-up'))$m('t-up').textContent=sData.uptime||'-';
-    if(sData.cpu_percent!==undefined){
-      const c=sData.cpu_percent;
-      const cc=c>80?'#f87171':c>50?'#fbbf24':'#4ade80';
-      const cpuV=$m('cpu-v');
-      if(cpuV){cpuV.textContent=c.toFixed(0)+'%';cpuV.style.color=cc}
-      const cpuCircle=$m('cpu-circle');
-      if(cpuCircle){
-        cpuCircle.style.stroke=cc;
-        cpuCircle.style.color=cc;
-        cpuCircle.style.strokeDashoffset=264-(264*c/100);
-      }
-    }
-    if(sData.memory_percent!==undefined){
-      const m=sData.memory_percent;
-      const mc=m>80?'#f87171':m>50?'#f59e0b':'#fbbf24';
-      const memV=$m('mem-v');
-      if(memV){memV.textContent=m.toFixed(0)+'%';memV.style.color=mc}
-      const memCircle=$m('mem-circle');
-      if(memCircle){
-        memCircle.style.stroke=mc;
-        memCircle.style.color=mc;
-        memCircle.style.strokeDashoffset=264-(264*m/100);
-      }
-    }
     updChart();
   }catch(e){if(request===krRequest)krMessage(krText('به‌روزرسانی آمار انجام نشد','Stats unavailable'))}
 }
@@ -7603,8 +7848,7 @@ async def api_node_stats(request: Request):
         "active_connections": active_conns,
         "total_traffic_mb": round(stats["total_bytes"] / (1024 * 1024), 2),
         "uptime": uptime(),
-        "cpu_percent": psutil.cpu_percent(interval=0.1),
-        "memory_percent": psutil.virtual_memory().percent,
+        **{key: value for key, value in _kr_current().items() if key in ("cpu_percent", "memory_percent")},
     }
     
 # ═══════════════════════════════════════════════════════════════════════
