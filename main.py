@@ -4494,16 +4494,16 @@ body[dir="rtl"]{direction:rtl;text-align:right}
     linear-gradient(145deg,#316457,#29292f 29%,#24242b 67%,#533977) border-box;
   box-shadow:0 22px 68px #0008,inset 0 1px 0 #ffffff05;
 }
-#login-page .login-logo{text-align:center;margin-bottom:26px}
+#login-page .login-logo{text-align:right;margin-bottom:8px}
 #login-page .login-title{font-family:'Cinzel',sans-serif;font-size:22px;font-weight:900;letter-spacing:.1em;color:var(--text)}
-#login-page .login-sub{font-size:12px;color:var(--text3);margin-top:7px}
-#login-page .fg{gap:8px;margin-bottom:12px}
-#login-page .fl{font-size:10px;letter-spacing:.11em;margin:0}
+#login-page .login-sub{font-size:11px;color:var(--text3);margin-top:6px}
+#login-page .fg{gap:4px;margin-bottom:10px}
+#login-page .fl{text-align:right;font-size:10px;letter-spacing:.08em;margin:0}
 #login-page .fi{
   background:#09090c;color:var(--text);border:1px solid #303036;border-radius:12px;
-  width:100%;min-width:0;padding:12px 15px;font-size:16px;line-height:20px;caret-color:#66ebbc;
+  text-align:right;width:100%;min-width:0;padding:12px 15px;font-size:16px;line-height:20px;caret-color:#66ebbc;
 }
-#login-page .fi::placeholder{color:#84848f;letter-spacing:.17em;opacity:1}
+#login-page .fi::placeholder{text-align:right;color:#84848f;letter-spacing:.08em;opacity:1}
 #login-page .fi:focus{border-color:#49c49c;box-shadow:0 0 0 3px rgba(var(--mint),.09)}
 #login-page .fi:-webkit-autofill{-webkit-text-fill-color:var(--text);-webkit-box-shadow:inset 0 0 0 100px #101014}
 #login-page .btn-gold{
