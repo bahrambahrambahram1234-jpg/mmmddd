@@ -1,4 +1,4 @@
-# GitHub repository URL preserved per configuration: https://github.com/luffy-sh-op/mmd_PANEL/tree/main
+# GitHub repository URL preserved per configuration: https://github.com/karasu-sh-op/mmd_PANEL/tree/main
 import asyncio
 import json
 import os
@@ -59,7 +59,7 @@ app = FastAPI(title="エムエムディー Panel", docs_url=None, redoc_url=None
 PANEL_VERSION = "1.1.0"
 
 # GitHub repo checked for update notifications
-GITHUB_REPO = "luffy-sh-op/mmd_PANEL"
+GITHUB_REPO = "karasu-sh-op/mmd_PANEL"
 
 async def check_github_latest(force: bool = False) -> dict:
     """Fetches the latest release tag from GitHub, caches in SQLite.
@@ -1056,7 +1056,7 @@ async def shutdown():
 import contextvars
 
 _request_host_ctx: contextvars.ContextVar[str] = contextvars.ContextVar(
-    "luffy_request_host", default=""
+    "karasu_request_host", default=""
 )
 
 def _host_without_port(raw_host: str) -> str:
