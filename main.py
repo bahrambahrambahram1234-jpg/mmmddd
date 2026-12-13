@@ -1030,6 +1030,13 @@ async def keep_alive():
 async def startup():
     global http_client
     init_db()
+    global _dashboard_task, _dashboard_stop
+    _dashboard_stop = asyncio.Event()
+    try:
+        _dashboard_restore()
+    except sqlite3.Error as exc:
+        logger.warning('Dashboard history unavailable: %s', exc)
+    _dashboard_task = asyncio.create_task(_dashboard_writer())
     load_db()
     init_node_settings()
     init_default_slots()
@@ -1048,6 +1055,10 @@ async def startup():
 
 @app.on_event("shutdown")
 async def shutdown():
+    if _dashboard_task:
+        _dashboard_stop.set()
+        await _dashboard_task
+    await _dashboard_flush()
     await _stop_telegram_bot()
     await clear_expired_sessions()
     if http_client:
@@ -2189,8 +2200,96 @@ async def railway_create_volume(request: Request, _=Depends(require_auth)):
         "state": "creating",
     }
 
+# Karasu dashboard: only per-minute totals; no user, peer or connection IDs.
+# The application runs a single event loop and one Uvicorn worker.
+_dashboard_minutes = {}
+_dashboard_dirty = set()
+_dashboard_stop = None
+_dashboard_task = None
+
+
+def record_dashboard_bytes(size: int, *, download: bool):
+    minute = int(time.time() // 60)
+    i = 0 if download else 1
+    if minute not in _dashboard_minutes:
+        _dashboard_minutes[minute] = [0, 0]
+    _dashboard_minutes[minute][i] += size
+    _dashboard_dirty.add(minute)
+
+
+def _dashboard_restore():
+    conn = get_db()
+    try:
+        with conn:
+            conn.execute('CREATE TABLE IF NOT EXISTS dashboard_minutes (minute INTEGER PRIMARY KEY, down INTEGER NOT NULL, up INTEGER NOT NULL)')
+            cutoff = int(time.time() // 60) - 10079
+            conn.execute('DELETE FROM dashboard_minutes WHERE minute < ?', (cutoff,))
+            for m, d, u in conn.execute('SELECT minute,down,up FROM dashboard_minutes'):
+                _dashboard_minutes[m] = [d, u]
+    finally:
+        conn.close()
+
+
+def _dashboard_write(rows, cutoff):
+    conn = get_db()
+    try:
+        with conn:
+            conn.executemany('INSERT OR REPLACE INTO dashboard_minutes(minute,down,up) VALUES(?,?,?)', rows)
+            if cutoff is not None:
+                conn.execute('DELETE FROM dashboard_minutes WHERE minute < ?', (cutoff,))
+    finally:
+        conn.close()
+
+
+async def _dashboard_flush():
+    now = int(time.time())
+    cutoff = now // 60 - 10079
+    expired = [m for m in _dashboard_minutes if m < cutoff]
+    for m in expired:
+        del _dashboard_minutes[m]
+        _dashboard_dirty.discard(m)
+    if not (_dashboard_dirty or expired):
+        return
+    # Snapshot before yielding. New traffic in this minute marks it dirty again.
+    rows = [(m, *_dashboard_minutes[m]) for m in _dashboard_dirty]
+    _dashboard_dirty.clear()
+    try:
+        await asyncio.to_thread(_dashboard_write, rows, cutoff if expired else None)
+    except sqlite3.Error as exc:
+        _dashboard_dirty.update(row[0] for row in rows)
+        logger.warning('Dashboard history not saved: %s', exc)
+
+
+async def _dashboard_writer():
+    while not _dashboard_stop.is_set():
+        try:
+            await asyncio.wait_for(_dashboard_stop.wait(), timeout=15)
+        except asyncio.TimeoutError:
+            await _dashboard_flush()
+
+
+def _dashboard_window(hours):
+    # UTC minute keys; today's total starts at 00:00 Tehran (UTC+03:30).
+    minute = int(time.time() // 60)
+    step = {1: 1, 6: 5, 24: 15, 168: 120}.get(hours, 15)
+    if hours not in (1, 6, 24, 168):
+        hours = 24
+    start = minute + 1 - hours * 60
+    midnight = (minute + 210) // 1440 * 1440 - 210
+    points = [[0, 0] for _ in range(hours * 60 // step)]
+    today = 0
+    for m, (down, up) in _dashboard_minutes.items():
+        if midnight <= m <= minute:
+            today += down + up
+        if start <= m <= minute:
+            point = points[(m - start) // step]
+            point[0] += down
+            point[1] += up
+    return dict(hours=hours, start=start, step=step, points=points, today=today)
+
+
 @app.get("/stats")
-async def get_stats(_=Depends(require_auth)):
+async def get_stats(_=Depends(require_auth), window_hours: int = 24):
     async with connections_lock:
         conn_count = len(connections)
         now = time.time()
@@ -2211,6 +2310,7 @@ async def get_stats(_=Depends(require_auth)):
         "cpu_percent": psutil.cpu_percent(interval=0.1),
         "memory_percent": psutil.virtual_memory().percent,
         "hourly_traffic": dict(hourly_traffic),
+        "dashboard": _dashboard_window(window_hours),
     }
 
 @app.post("/api/links")
@@ -3948,6 +4048,7 @@ async def ws_to_tcp(websocket, writer, conn_id, link_uid):
             if not await check_and_add_usage(link_uid, size):
                 await websocket.close(code=1008, reason="quota exceeded")
                 break
+            record_dashboard_bytes(size, download=False)
             stats["total_bytes"] += size
             stats["total_requests"] += 1
             async with connections_lock:
@@ -3984,6 +4085,7 @@ async def tcp_to_ws(websocket, reader, conn_id, link_uid, resp_prefix: bytes = b
             if not await check_and_add_usage(link_uid, size):
                 await websocket.close(code=1008, reason="quota exceeded")
                 break
+            record_dashboard_bytes(size, download=True)
             stats["total_bytes"] += size
             async with connections_lock:
                 if conn_id in connections:
@@ -4084,6 +4186,7 @@ async def websocket_tunnel(websocket: WebSocket, auth: str, uuid: str):
         if not await check_and_add_usage(uuid, size):
             await websocket.close(code=1008, reason="quota exceeded")
             return
+        record_dashboard_bytes(size, download=False)
         stats["total_bytes"] += size
         stats["total_requests"] += 1
         async with connections_lock:
@@ -4812,6 +4915,44 @@ html:not(.login-scene) body:not(.light-mode) #dashboard-page #sv-online{text-sha
   filter:drop-shadow(-5px -3px 11px rgba(37,232,177,.16))
          drop-shadow(5px 4px 13px rgba(174,118,255,.20)) !important;
 }
+/* Karasu: traffic chart only */
+#page-dashboard .kr-traffic{--kd:#28e5ac;--ku:#ba8bff}
+.light-mode #page-dashboard .kr-traffic{--kd:#008462;--ku:#7740c6}
+#kr-empty[hidden]{display:none!important}
+#page-dashboard .kr-down{color:var(--kd)}#page-dashboard .kr-up{color:var(--ku)}
+#page-dashboard .kr-traffic{padding:16px 19px;border-radius:16px}
+.kr-chart-head,.kr-tabs,.kr-meta,.kr-legend,.kr-legend span,.kr-total{display:flex;align-items:center}
+.kr-chart-head,.kr-meta{justify-content:space-between;gap:14px;flex-wrap:wrap}
+.kr-chart-head{margin-bottom:10px}
+#page-dashboard .kr-chart-head .card-title{font-size:17px;gap:10px;margin:0;line-height:24px}
+.kr-chart-head svg{color:var(--kd)}
+.kr-tabs{border:1px solid var(--border);border-radius:12px;padding:4px;gap:3px;background:#0002}
+.kr-tabs button{cursor:pointer;border:1px solid transparent;background:transparent;border-radius:8px;min-width:66px;padding:5px 10px;font:600 12px/20px Inter,Vazirmatn,sans-serif;color:var(--text3);transition:background .2s,color .2s}
+.kr-tabs button:hover{color:var(--text);background:#9289b912}
+.kr-tabs button[aria-pressed=true]{background:#b076ff24;border-color:#b076ff49;color:var(--ku)}
+.kr-meta{margin-bottom:12px;font-size:13px;color:var(--text2)}
+.kr-total{gap:9px}.kr-total b{font:700 17px Inter,Vazirmatn,sans-serif;color:var(--text);direction:ltr}
+.kr-legend{gap:20px}.kr-legend span{gap:7px;font-size:12px;font-weight:600}
+.kr-legend span::before{content:'';width:15px;height:3px;border-radius:5px;background:currentColor;box-shadow:0 0 8px currentColor}
+#page-dashboard .chart-container{position:relative;direction:ltr;height:clamp(146px,calc(100vh - 485px),288px)}
+#kr-empty{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;color:var(--text2);font-size:13px;text-align:center}
+#kr-empty span{padding:8px 16px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
+@media(max-width:768px){
+ #page-dashboard .kr-traffic{padding:15px 13px}
+ #page-dashboard .chart-container{height:clamp(150px,20vh,205px)}
+}
+@media(max-width:640px){
+ .kr-chart-head{gap:11px;margin-bottom:11px}.kr-tabs{width:100%}.kr-tabs button{min-width:0;flex:1;padding:5px 0}
+ .kr-meta{gap:8px;font-size:11px;margin-bottom:10px}.kr-total{gap:5px}.kr-total b{font-size:14px}
+ .kr-legend{gap:10px}.kr-legend span{font-size:11px;gap:5px}.kr-legend span::before{width:9px}
+}
+/* Karasu 03: angular navigation; retain the original button geometry. */
+html:not(.login-scene) body:not(.light-mode) #sb .nav-item:not(.active):not(.logout-mob):not(:hover) .nav-icon{color:#babac9}
+html:not(.login-scene) body:not(.light-mode) #sb .nav-item.active{background:#12342e;border-color:#1d7560;color:#57e6c2;box-shadow:none}
+html:not(.login-scene) body:not(.light-mode) #sb .nav-item:not(.logout-mob):is(:hover,:focus-visible) .nav-icon{color:#57e6c2}
+body.light-mode #sb .nav-item.active{background:#dcf7ef;border-color:#82cbb8;color:#00634e;box-shadow:none}
+body.light-mode #sb .nav-item.active::before{opacity:0}
+#sb .nav-item.logout-mob .nav-icon,.logout-float svg{color:var(--red)}
 </style>
 </head>
 <body>
@@ -4887,37 +5028,37 @@ html:not(.login-scene) body:not(.light-mode) #dashboard-page #sv-online{text-sha
 
     <nav class="sb-nav">
       <button class="nav-item active" data-page="dashboard">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="square" stroke-linejoin="miter" overflow="visible"><path d="M12 2l9 5-9 5-9-5z M3 12l9 5 9-5M3 17l9 5 9-5"/></svg>
         <span class="nav-label" data-en="Dashboard" data-fa="داشبورد">Dashboard</span>
       </button>
       <button class="nav-item" data-page="inbounds">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="23" y1="11" x2="17" y2="11"/><line x1="20" y1="8" x2="20" y2="14"/></svg>
+        <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="square" stroke-linejoin="miter" overflow="visible"><path d="M3 14l4-4h2M15 10h2l4 4v6H3z M12 2v12m-4-4 4 4 4-4"/></svg>
         <span class="nav-label" data-en="Inbounds" data-fa="اینباندها">Inbounds</span>
         <span class="nav-badge" id="nb">0</span>
       </button>
       <button class="nav-item" data-page="traffic">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="square" stroke-linejoin="miter" overflow="visible"><path d="M2 13h5l4-10 4 17 3-7h4 M17 6h4v4"/></svg>
         <span class="nav-label" data-en="Traffic" data-fa="ترافیک">Traffic</span>
       </button>
       <button class="nav-item" data-page="addresses">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>
+        <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="square" stroke-linejoin="miter" overflow="visible"><path d="M12 2l8 4.8v9.5L12 22l-8-5.7V6.8z M8 12l3 3 5-6"/></svg>
         <span class="nav-label" data-en="Clean IP" data-fa="آی‌پی تمیز">Clean IP</span>
       </button>
       <button class="nav-item" data-page="nodes">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="6" rx="2"/><rect x="2" y="14" width="20" height="6" rx="2"/><circle cx="6" cy="7" r="1" fill="currentColor"/><circle cx="6" cy="17" r="1" fill="currentColor"/></svg>
+        <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="square" stroke-linejoin="miter" overflow="visible"><path d="M12 9v3l-5 3m5-3 5 3 M12 2l3.5 3.5L12 9 8.5 5.5zM6 14l3.5 3.5L6 21l-3.5-3.5zM18 14l3.5 3.5L18 21l-3.5-3.5z"/></svg>
         <span class="nav-label" data-en="Nodes" data-fa="نودها">نودها</span>
         <span class="nav-badge" id="nodes-badge" style="display:none">0</span>
       </button>
       <button class="nav-item" data-page="security">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+        <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="square" stroke-linejoin="miter" overflow="visible"><path d="M12 2l8 3v9l-8 8-8-8V5z M12 7l2.5 3-2.5 3-2.5-3zM12 13v3"/></svg>
         <span class="nav-label" data-en="Security" data-fa="امنیت">Security</span>
       </button>
       <button class="nav-item" data-page="settings">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+        <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="square" stroke-linejoin="miter" overflow="visible"><path d="M3 7h9m6 0h3M3 17h3m6 0h9 M15 4l3 3-3 3-3-3zM9 14l3 3-3 3-3-3z"/></svg>
         <span class="nav-label" data-en="Settings" data-fa="تنظیمات">Settings</span>
       </button>
       <button class="nav-item logout-mob" onclick="doLogout()">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="square" stroke-linejoin="miter" overflow="visible"><path d="M13 3H4v18h9 M9 12h12m-5-5 5 5-5 5"/></svg>
         <span class="nav-label" data-en="Logout" data-fa="خروج">Logout</span>
       </button>
     </nav>
@@ -4927,7 +5068,7 @@ html:not(.login-scene) body:not(.light-mode) #dashboard-page #sv-online{text-sha
   </aside>
     <!-- Logout button below sidebar -->
     <button class="logout-float" onclick="doLogout()" title="خروج">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      <svg width="14" height="14" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="square" stroke-linejoin="miter" overflow="visible"><path d="M13 3H4v18h9 M9 12h12m-5-5 5 5-5 5"/></svg>
       <span>خروج</span>
     </button>
 
@@ -4996,9 +5137,21 @@ html:not(.login-scene) body:not(.light-mode) #dashboard-page #sv-online{text-sha
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-hd"><div class="card-title" data-en="Hourly Traffic" data-fa="ترافیک ساعتی">Hourly Traffic</div></div>
-        <div class="chart-container"><canvas id="tc"></canvas></div>
+      <div class="card kr-traffic">
+        <div class="kr-chart-head">
+          <div class="card-title"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" fill="none" aria-hidden="true"><path d="M2 13h5l3-9 4 16 3-10 2 3h3"/></svg><span data-en="Network traffic" data-fa="ترافیک شبکه">ترافیک شبکه</span></div>
+          <div role="group" aria-label="Traffic range" class="kr-tabs">
+            <button data-hours="1" aria-pressed="false" data-en="1 hour" data-fa="۱ ساعت">۱ ساعت</button>
+            <button data-hours="6" aria-pressed="false" data-en="6 hours" data-fa="۶ ساعت">۶ ساعت</button>
+            <button data-hours="24" aria-pressed="true" data-en="24 hours" data-fa="۲۴ ساعت">۲۴ ساعت</button>
+            <button data-hours="168" aria-pressed="false" data-en="7 days" data-fa="۷ روز">۷ روز</button>
+          </div>
+        </div>
+        <div class="kr-meta">
+          <div class="kr-total" title="Asia/Tehran"><span data-en="Today" data-fa="مصرف امروز">مصرف امروز</span><b id="kr-today">–</b></div>
+          <div class="kr-legend"><span class="kr-down" data-en="Download" data-fa="دانلود">دانلود</span><span class="kr-up" data-en="Upload" data-fa="آپلود">آپلود</span></div>
+        </div>
+        <div class="chart-container"><canvas id="tc" role="img" aria-label="Download / Upload"></canvas><div id="kr-empty" role="status"><span>…</span></div></div>
       </div>
     </section>
 
@@ -5612,6 +5765,7 @@ function setLang(l){
     if(v)el.placeholder=v;
   });
   filterLinks();
+  updChartColors();updChart();
 }
 
 function connectLogsWS(){
@@ -6755,37 +6909,19 @@ document.addEventListener('change',function(e){
 });
 
 async function loadStats(){
+  const request=++krRequest;
   try{
-    const r=await fetch('/stats');
+    const r=await fetch('/stats?window_hours='+krHours,{cache:'no-store'});
     if(r.status===401){showLogin();return}
-    if(!r.ok)throw new Error();
-    sData=await r.json();
+    if(!r.ok)throw Error();
+    const result=await r.json();if(request!==krRequest)return;
+    sData=result;
     const svLinks=$m('sv-links');if(svLinks)svLinks.textContent=sData.links_count||0;
     const svUp=$m('sv-uptime');if(svUp)svUp.textContent=sData.uptime||'-';
     const svOnline=$m('sv-online');if(svOnline)svOnline.textContent=sData.online_users||0;
     const nb=$m('nb');if(nb)nb.textContent=sData.links_count||0;
     
 // ═══════════════════════════════════════════════════════════
-// 🕐 ساعت و تاریخ زنده‌ی ایران
-// ═══════════════════════════════════════════════════════════
-function updateIranClock(){
-  const el = $m('last-upd');
-  if(!el) return;
-  const now = new Date();
-  const dateStr = now.toLocaleDateString('fa-IR', {
-    timeZone: 'Asia/Tehran',
-    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
-  });
-  const timeStr = now.toLocaleTimeString('fa-IR', {
-    timeZone: 'Asia/Tehran',
-    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
-  });
-  el.innerHTML = `<i class="ti ti-clock-hour-4" style="font-size:14px;vertical-align:-3px;margin-left:4px"></i>${dateStr} · <span style="color:var(--accent);font-weight:800">${timeStr}</span>`;
-}
-setInterval(updateIranClock, 1000);
-updateIranClock();
-
-//
     if($m('t-tr'))$m('t-tr').textContent=(sData.total_traffic_mb||0)+' MB';
     if($m('t-rq'))$m('t-rq').textContent=(sData.total_requests||0).toLocaleString();
     if($m('t-up'))$m('t-up').textContent=sData.uptime||'-';
@@ -6814,7 +6950,7 @@ updateIranClock();
       }
     }
     updChart();
-  }catch(e){}
+  }catch(e){if(request===krRequest)krMessage(krText('به‌روزرسانی آمار انجام نشد','Stats unavailable'))}
 }
 
 async function loadLinks(){
@@ -6838,63 +6974,51 @@ async function chgPw(){
   }catch(e){toast(e.message,true)}
 }
 
+let krHours=24, krRequest=0;
+const krText=(fa,en)=>lang==='fa'?fa:en;
+function krSize(n, precision=2){
+  if(!Number.isFinite(n))return '–';
+  const i=Math.min(5,Math.floor(Math.log(Math.max(1,n))/Math.log(1024)));
+  return Number((n/1024**i).toFixed(i?precision:0))+' '+['B','KB','MB','GB','TB','PB'][i];
+}
+function krMessage(text){
+  $m('kr-empty').hidden=!text;$m('kr-empty').firstElementChild.textContent=text||'';
+}
+document.querySelectorAll('.kr-tabs button').forEach(b=>b.addEventListener('click',()=>{
+  krHours=Number(b.dataset.hours);
+  document.querySelectorAll('.kr-tabs button').forEach(k=>k.setAttribute('aria-pressed',String(k===b)));
+  if(tChart){tChart.data.labels=[];tChart.data.datasets.forEach(d=>d.data=[]);tChart.tooltip?.setActiveElements([], {x:0,y:0});tChart.update('none')}
+  krMessage('…');loadStats();
+}));
+function krTime(minute,withDay){
+  const date=new Date((minute+210)*60000), two=n=>String(n).padStart(2,'0');
+  const time=two(date.getUTCHours())+':'+two(date.getUTCMinutes());
+  return withDay?two(date.getUTCMonth()+1)+'/'+two(date.getUTCDate())+' '+time:time;
+}
+function krDataset(borderColor){
+  return {borderColor,data:[],fill:true,cubicInterpolationMode:'monotone',pointRadius:0,pointHoverRadius:4,
+    pointHoverBorderWidth:2,borderWidth:2.2,backgroundColor:({chart, dataset})=>{
+      const area=chart.chartArea;if(!area)return 'transparent';
+      const grad=chart.ctx.createLinearGradient(0,area.top,0,area.bottom);
+      grad.addColorStop(0,dataset.borderColor+'4d');grad.addColorStop(.6,dataset.borderColor+'15');grad.addColorStop(1,dataset.borderColor+'00');return grad;
+    }};
+}
 function initChart(){
-  const ctx=$m('tc');
-  if(!ctx||tChart)return;
-tChart=new Chart(ctx,{
-    type:'line',
-    data:{labels:[],datasets:[{
-      label:'MB',
-      data:[],
-      borderColor:'#fbbf24',
-      backgroundColor:(context)=>{
-        const chart=context.chart;
-        const {ctx,chartArea}=chart;
-        const rgb=theme==='light'?'251,191,36':'168,117,255';
-        if(!chartArea)return `rgba(${rgb},.1)`;
-        const gradient=ctx.createLinearGradient(0,chartArea.top,0,chartArea.bottom);
-        gradient.addColorStop(0,`rgba(${rgb},0.55)`);
-        gradient.addColorStop(0.5,`rgba(${rgb},0.18)`);
-        gradient.addColorStop(1,`rgba(${rgb},0)`);
-        return gradient;
-      },
-      borderWidth:2.5,
-      fill:true,
-      tension:0.4,
-      pointRadius:3,
-      pointHoverRadius:6,
-      pointBackgroundColor:'#fbbf24',
-      pointBorderColor:'#fff',
-      pointBorderWidth:1.5,
-      pointHoverBackgroundColor:'#fff',
-      pointHoverBorderColor:'#fbbf24',
-      pointHoverBorderWidth:2,
-    }]},
-    options:{responsive:true,maintainAspectRatio:false,
-      interaction:{mode:'index',intersect:false},
-      plugins:{
-        legend:{display:false},
-        tooltip:{
-          backgroundColor:'rgba(15,30,55,0.95)',
-          borderColor:'rgba(251,191,36,0.3)',
-          borderWidth:1,
-          titleColor:'#fff',
-          bodyColor:'#fbbf24',
-          padding:10,
-          cornerRadius:8,
-          displayColors:false,
-          callbacks:{
-            label:(ctx)=>ctx.parsed.y+' MB'
-          }
-        }
-      },
-      scales:{
-        x:{grid:{display:false},ticks:{color:'rgba(59,130,246,0.35)',font:{size:10}}},
-        y:{grid:{color:'rgba(59,130,246,0.06)'},ticks:{color:'rgba(59,130,246,0.35)',font:{size:10},callback:v=>v+' MB'},beginAtZero:true}
-      }
+  const ctx=$m('tc');if(!ctx||tChart||typeof Chart==='undefined')return;
+  tChart=new Chart(ctx,{
+    type:'line',data:{labels:[],datasets:[krDataset('#28e5ac'),krDataset('#ba8bff')]},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false},tooltip:{padding:12,cornerRadius:10,boxWidth:8,boxHeight:8,bodySpacing:6,
+        bodyFont:{family:'Vazirmatn, sans-serif',size:12},callbacks:{
+          title:items=>{const w=sData.dashboard;if(!items.length||!w||w.hours!==krHours)return '';
+            const a=w.start+items[0].dataIndex*w.step;
+            return krTime(a,true)+' – '+krTime(a+w.step,false)+'  (Tehran)'},
+          label:p=>` ${p.dataset.label}: ${krSize(p.raw,3)} · ${p.raw.toLocaleString('en-US')} B`
+        }}},
+      scales:{x:{grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:8,font:{size:10}}},
+        y:{beginAtZero:true,grid:{color:'#88889b20'},border:{display:false},ticks:{maxTicksLimit:6,font:{size:10},callback:v=>krSize(v,1)}}}
     }
   });
-
   const ctx2=$m('inbound-chart');
   if(ctx2&&!iChart){
     iChart=new Chart(ctx2,{
@@ -6911,29 +7035,27 @@ tChart=new Chart(ctx,{
 
 function updChartColors(){
   if(!tChart)return;
-  const col=theme==='light'?'rgba(0,0,0,0.4)':'#a1a1aa';
-  const dark=theme!=='light';
-  const series=tChart.data.datasets[0];
-  const accent=dark?'#ac7af7':'#fbbf24';
-  series.borderColor=series.pointHoverBorderColor=series.pointBackgroundColor=accent;
-  series.pointBorderColor=dark?'#18131f':'#fff';
-  const tip=tChart.options.plugins.tooltip;
-  tip.backgroundColor=dark?'#1c1923':'rgba(15,30,55,0.95)';
-  tip.borderColor=dark?'#49365d':'rgba(251,191,36,0.3)';
-  tip.bodyColor=dark?'#cfb1ff':'#fbbf24';
-  const gridCol=theme==='light'?'rgba(0,0,0,0.06)':'rgba(255,255,255,0.06)';
-  tChart.options.scales.x.ticks.color=col;
-  tChart.options.scales.y.ticks.color=col;
-  tChart.options.scales.y.grid.color=gridCol;
-  tChart.update();
+  const light=theme==='light',shade=light?'#565e73':'#a4a4b5';
+  tChart.data.datasets.forEach((d,i)=>{
+    d.borderColor=d.pointBackgroundColor=i?(light?'#7740c6':'#ba8bff'):(light?'#008462':'#28e5ac');
+  });
+  tChart.options.scales.x.ticks.color=tChart.options.scales.y.ticks.color=shade;
+  tChart.options.scales.y.grid.color=light?'#4646701c':'#b3b2c516';
+  tChart.options.plugins.tooltip.rtl=lang==='fa';
+  tChart.update('none');
 }
-
 function updChart(){
-  if(!tChart||!sData.hourly_traffic)return;
-  const entries=Object.entries(sData.hourly_traffic).sort((a,b)=>a[0].localeCompare(b[0])).slice(-12);
-  tChart.data.labels=entries.map(x=>{const p=x[0].split(' ');return p.length>1?p[1]:p[0]});
-  tChart.data.datasets[0].data=entries.map(x=>Math.round(x[1]/1048576));
-  tChart.update();
+  const w=sData.dashboard;if(!w||w.hours!==krHours)return;
+  $m('kr-today').textContent=krSize(w.today);
+  if(!tChart){krMessage(krText('نمودار بارگذاری نشد','Chart unavailable'));return}
+  const empty=!w.points.some(([d,u])=>d||u);
+  krMessage(empty?krText('در این بازه ترافیکی ثبت نشده','No traffic recorded in this period'):'');
+  const names=[krText('دانلود','Download'),krText('آپلود','Upload')];
+  tChart.data.labels=w.points.map((_,i)=>krTime(w.start+i*w.step,krHours===168));
+  tChart.data.datasets.forEach((d,i)=>{d.label=names[i];d.data=w.points.map(row=>row[i])});
+  tChart.options.scales.x.ticks.maxTicksLimit=innerWidth<640?(krHours===168?3:5):(krHours===168?7:10);
+  tChart.options.scales.y.suggestedMax=empty?1048576:undefined;
+  tChart.update('none');
 }
 
 async function loadAddrs(){
