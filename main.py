@@ -4494,6 +4494,16 @@ body[dir="rtl"]{direction:rtl;text-align:right}
     linear-gradient(145deg,#316457,#29292f 29%,#24242b 67%,#533977) border-box;
   box-shadow:0 22px 68px #0008,inset 0 1px 0 #ffffff05;
 }
+#login-page .login-wrap{flex-direction:column;gap:clamp(14px,2.5vh,22px)}
+#login-page .karasu-mark{
+  position:relative;z-index:1;display:block;flex:none;pointer-events:none;
+  width:clamp(96px,15vh,120px);height:auto;
+  filter:drop-shadow(-5px -3px 13px rgba(var(--mint),.12)) drop-shadow(5px 7px 14px rgba(var(--violet),.17));
+}
+@media(max-height:470px){
+  #login-page .login-wrap{gap:9px;padding-block:12px}
+  #login-page .karasu-mark{width:70px}
+}
 #login-page .login-logo{text-align:right;margin-bottom:8px}
 #login-page .login-title{font-family:'Cinzel',sans-serif;font-size:22px;font-weight:900;letter-spacing:.1em;color:var(--text)}
 #login-page .login-sub{font-size:11px;color:var(--text3);margin-top:6px}
@@ -4599,9 +4609,32 @@ body[dir="rtl"]{direction:rtl;text-align:right}
 <div id="login-page" class="login-pending" style="width:100%">
   <div class="login-stars" id="login-stars"></div>
   <div class="login-wrap">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 120" width="144" height="120" class="karasu-mark" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="kr-edge" gradientUnits="userSpaceOnUse" x1="38" y1="17" x2="79" y2="102">
+      <stop stop-color="#64efbc"/><stop offset=".43" stop-color="#caf8ef"/><stop offset=".75" stop-color="#bc9bff"/><stop offset="1" stop-color="#9952ed"/>
+    </linearGradient>
+    <linearGradient id="kr-ink" gradientUnits="userSpaceOnUse" x1="42" y1="10" x2="67" y2="104">
+      <stop stop-color="#19483f"/><stop offset=".33" stop-color="#101b22"/><stop offset=".59" stop-color="#0b0b13"/><stop offset="1" stop-color="#281641"/>
+    </linearGradient>
+    <linearGradient id="kr-quill" x1="0" y1="1" x2=".8" y2=".2">
+      <stop stop-color="#af74ff"/><stop offset="1" stop-color="#9271ed" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#kr-ink)" stroke="url(#kr-edge)" stroke-width="2.5" stroke-linejoin="round" d="M7 80C20 63 20 39 33 24C49 5 76 4 94 30C117 35 132 44 138 61Q126 55 105 57L88 60Q79 69 81 85L74 80Q71 98 54 112L57 94L34 105L44 84L17 95L29 71Z"/>
+  <path fill="#6beec3" d="M22 58Q36 5 72 17C48 15 37 38 22 58Z"/>
+  <path fill="#5fbdad" opacity=".58" d="M30 59Q45 23 67 22Q48 28 30 59Z"/>
+  <path fill="url(#kr-quill)" d="M19 90L64 42Q52 72 19 90M37 100L74 53Q65 83 37 100M56 108L76 67Q72 95 56 108"/>
+  <path fill="#0a0c12" d="M49 42Q73 26 94 30L86 52L54 54L64 43Z"/>
+  <path fill="url(#kr-edge)" d="M92 32Q119 37 134 56Q111 44 84 47Z"/>
+  <path fill="#355459" d="M88 44L98 36L104 38L96 39Z"/>
+  <path fill="#aca4cc" d="M84 51Q108 48 129 54Q109 52 88 58Z"/>
+  <path fill="#68fac1" d="M61 36Q72 36 82 41Q69 51 61 36Z"/>
+  <circle cx="72" cy="40" r="3" fill="#091315"/><circle cx="73.4" cy="39.4" r="1.15" fill="white"/>
+</svg>
     <div class="login-box">
       <div class="login-logo">
-        <div class="login-title">エムエムディー</div>
+        <div class="login-title" lang="ja">カラス</div>
         <div class="login-sub">Enter your password to continue</div>
       </div>
       <div class="fg">
