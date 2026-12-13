@@ -4706,6 +4706,72 @@ body[dir="rtl"]{direction:rtl;text-align:right}
   .fl{font-size:11px;margin-bottom:6px}
 }
 @media(max-width:460px){.stats-row{grid-template-columns:1fr;gap:14px}}
+/* Karasu · interior surfaces. Only after sign-in and only in the dark theme. */
+html:not(.login-scene) body:not(.light-mode){
+  --black:#08080b;--black2:#101014;--black3:#19191f;
+  --surface:#101014;--surface2:rgba(17,17,22,.975);--surface3:#1b1b23;
+  --border:#292930;--border2:#41414b;
+  --text:#f4f4f6;--text2:#cac9d4;--text3:#a1a1aa;
+  --gold:#bc97ff;--gold2:#d6bdff;--gold3:#a875ff;--gold-dim:rgba(168,117,255,.13);
+  --gold-glow:0 0 16px rgba(168,117,255,.12);--green:#00e99a;--green-dim:rgba(0,233,154,.105);
+  background-color:var(--black);color-scheme:dark;
+}
+html:not(.login-scene) body:not(.light-mode) .bg-fixed{
+  background:radial-gradient(ellipse 55% 61% at 0% 0%,rgba(0,233,154,.10),transparent 86%),
+             radial-gradient(ellipse 56% 61% at 100% 100%,rgba(149,70,255,.15),transparent 85%),#08080b;
+}
+html:not(.login-scene) body:not(.light-mode) .bg-fixed::before,html:not(.login-scene) body:not(.light-mode) .bg-fixed::after{display:none}
+html:not(.login-scene) body:not(.light-mode) .grid-fixed{
+  opacity:1;
+  background-image:linear-gradient(#e0e4eb0b 1px,transparent 1px),
+                   linear-gradient(90deg,#e0e4eb0b 1px,transparent 1px);
+  background-size:56px 56px;
+  -webkit-mask-image:none;mask-image:none;
+}
+html:not(.login-scene) body:not(.light-mode) .panel-stars{opacity:.28}
+html:not(.login-scene) body:not(.light-mode) .panel-stars .ps{box-shadow:0 0 5px #c0aaff77}
+html:not(.login-scene) body:not(.light-mode) :is(.sidebar,.mob-hd){background:rgba(15,15,20,.96);border-color:var(--border);box-shadow:0 8px 30px #0003}
+html:not(.login-scene) body:not(.light-mode) .nav-item.active{color:#e6d8ff;border-color:#61388d;background:#241933;box-shadow:none}
+html:not(.login-scene) body:not(.light-mode) .nav-item.active::before{opacity:0}
+html:not(.login-scene) body:not(.light-mode) .nav-item:hover:not(.active){color:var(--gold2);border-color:#413454}
+html:not(.login-scene) body:not(.light-mode) .nav-badge{background:var(--gold2);color:#191324}
+html:not(.login-scene) body:not(.light-mode) :is(.card,.stat-card,.d-card,.m-card,.dash-info-card,.mo-box){
+  background:var(--surface);border-color:var(--border);box-shadow:0 8px 24px #0002,inset 0 1px 0 #ffffff03;
+}
+html:not(.login-scene) body:not(.light-mode) .dash-info-card{background:radial-gradient(ellipse 50% 240% at 100% 0%,#231932,transparent 82%),#101014}
+html:not(.login-scene) body:not(.light-mode) :is(.stat-card,.card,.d-card)::before{background:linear-gradient(90deg,transparent,#d0b5ff16,transparent)}
+html:not(.login-scene) body:not(.light-mode) :is(.stat-card,.d-card):hover{border-color:#584073;box-shadow:0 8px 24px #0003}
+html:not(.login-scene) body:not(.light-mode) .di-label{font-size:12px;color:var(--text2)}
+html:not(.login-scene) body:not(.light-mode) #sv-online{color:var(--green)}
+html:not(.login-scene) body:not(.light-mode) .di-val{font-variant-numeric:tabular-nums;direction:ltr}
+html:not(.login-scene) body:not(.light-mode) .cs-bg{stroke:#27272f}
+html:not(.login-scene) body:not(.light-mode) .cs-fill{filter:none}
+html:not(.login-scene) body:not(.light-mode) .page-title{font-family:'Inter','Vazirmatn',sans-serif;font-size:22px;letter-spacing:0}
+html:not(.login-scene) body:not(.light-mode) .card-title{font-size:14px}
+html:not(.login-scene) body:not(.light-mode) :is(.search-wrap input,.fi,.fs){background:#0b0b10;border-color:var(--border2);color:var(--text)}
+html:not(.login-scene) body:not(.light-mode) :is(.search-wrap input,.fi,.fs):focus{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold-dim)}
+html:not(.login-scene) body:not(.light-mode) .btn-gold{background:#f4f4f6;color:#101014;box-shadow:none;border-color:transparent}
+html:not(.login-scene) body:not(.light-mode) .btn-gold:hover{background:#fff;box-shadow:0 3px 14px #ab8fff1f}
+html:not(.login-scene) body:not(.light-mode) :is(.btn-ghost,.chip.active,.tag-port,.tag-vless,.act-copy){color:var(--gold2);background:var(--gold-dim);border-color:#49365d}
+html:not(.login-scene) body:not(.light-mode) :is(.toggle.on,.pill-fill,.d-card-usage .fill){background:var(--green)}
+html:not(.login-scene) body:not(.light-mode) .theme-toggle{color:var(--gold2);background:var(--gold-dim);border-color:#49365d}
+html:not(.login-scene) body:not(.light-mode) .main>div:first-child>img{filter:drop-shadow(0 0 14px #b485ff20)!important}
+body .main>div:first-child:has(.kr-logo-fallback){margin:0 0 8px!important;line-height:0}
+body .main .kr-logo-fallback{width:80px!important;height:70px!important;object-fit:contain}
+@media(max-width:768px){
+  html:not(.login-scene) body:not(.light-mode) .sidebar{left:0;border-radius:18px 18px 0 0}
+  html:not(.login-scene) body:not(.light-mode) .dash-stats{grid-template-columns:minmax(0,1fr);gap:14px}
+  html:not(.login-scene) body:not(.light-mode) .dash-info-card{padding:16px 6px;gap:4px}
+  html:not(.login-scene) body:not(.light-mode) .di-label{font-size:11px;letter-spacing:0}
+  html:not(.login-scene) body:not(.light-mode) .di-val{font-size:clamp(15px,4.6vw,21px);overflow-wrap:anywhere}
+  html:not(.login-scene) body:not(.light-mode) .dash-circles{gap:clamp(16px,11vw,60px)}
+  html:not(.login-scene) body:not(.light-mode) .sidebar .sb-nav{overflow-x:auto;scrollbar-width:none;justify-content:flex-start}
+  html:not(.login-scene) body:not(.light-mode) .sidebar .nav-item{min-width:48px;flex:1 0 48px}
+  html:not(.login-scene) body:not(.light-mode) .sidebar .nav-label{font-size:9px;letter-spacing:0}
+  body .main .kr-logo-fallback{height:48px!important;width:60px!important}
+  html:not(.login-scene) body:not(.light-mode) .main:has(.kr-logo-fallback) .page-header{margin-bottom:12px}
+}
+@media(prefers-reduced-motion:reduce){html:not(.login-scene) body:not(.light-mode) .panel-stars .ps{animation:none;opacity:.42}}
 </style>
 </head>
 <body>
@@ -4828,7 +4894,7 @@ body[dir="rtl"]{direction:rtl;text-align:right}
 
   <!-- MAIN CONTENT -->
   <main class="main">                    <div style="text-align:center;padding:0 0 0 0;margin-top:-60px;margin-bottom:-80px;">
-      <img src="/client/logo.png" alt="logo" style="max-width:470px;width:100%;height:auto;filter:drop-shadow(0 0 20px rgba(59,130,246,0.5));">
+      <img src="/client/logo.png" alt="Karasu" onerror="this.onerror=null;this.classList.add('kr-logo-fallback');this.src=document.querySelector('link[rel=icon]').href" style="max-width:470px;width:100%;height:auto;filter:drop-shadow(0 0 20px rgba(59,130,246,0.5));">
     </div>
 
     <!-- Dashboard -->
@@ -6708,11 +6774,12 @@ tChart=new Chart(ctx,{
       backgroundColor:(context)=>{
         const chart=context.chart;
         const {ctx,chartArea}=chart;
-        if(!chartArea)return 'rgba(251,191,36,0.1)';
+        const rgb=theme==='light'?'251,191,36':'168,117,255';
+        if(!chartArea)return `rgba(${rgb},.1)`;
         const gradient=ctx.createLinearGradient(0,chartArea.top,0,chartArea.bottom);
-        gradient.addColorStop(0,'rgba(251,191,36,0.55)');
-        gradient.addColorStop(0.5,'rgba(251,191,36,0.18)');
-        gradient.addColorStop(1,'rgba(251,191,36,0)');
+        gradient.addColorStop(0,`rgba(${rgb},0.55)`);
+        gradient.addColorStop(0.5,`rgba(${rgb},0.18)`);
+        gradient.addColorStop(1,`rgba(${rgb},0)`);
         return gradient;
       },
       borderWidth:2.5,
@@ -6768,8 +6835,17 @@ tChart=new Chart(ctx,{
 
 function updChartColors(){
   if(!tChart)return;
-  const col=theme==='light'?'rgba(0,0,0,0.4)':'rgba(59,130,246,0.35)';
-  const gridCol=theme==='light'?'rgba(0,0,0,0.06)':'rgba(59,130,246,0.06)';
+  const col=theme==='light'?'rgba(0,0,0,0.4)':'#a1a1aa';
+  const dark=theme!=='light';
+  const series=tChart.data.datasets[0];
+  const accent=dark?'#ac7af7':'#fbbf24';
+  series.borderColor=series.pointHoverBorderColor=series.pointBackgroundColor=accent;
+  series.pointBorderColor=dark?'#18131f':'#fff';
+  const tip=tChart.options.plugins.tooltip;
+  tip.backgroundColor=dark?'#1c1923':'rgba(15,30,55,0.95)';
+  tip.borderColor=dark?'#49365d':'rgba(251,191,36,0.3)';
+  tip.bodyColor=dark?'#cfb1ff':'#fbbf24';
+  const gridCol=theme==='light'?'rgba(0,0,0,0.06)':'rgba(255,255,255,0.06)';
   tChart.options.scales.x.ticks.color=col;
   tChart.options.scales.y.ticks.color=col;
   tChart.options.scales.y.grid.color=gridCol;
