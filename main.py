@@ -1,5 +1,9 @@
 # GitHub repository URL preserved per configuration: https://github.com/bahrambahrambahram1234-jpg/mmmddd/tree/main
 import asyncio
+import sys
+if __name__ == '__main__':
+    sys.modules['main'] = sys.modules[__name__]  # share state with both transport modules
+import ip_slots
 import json
 import os
 import html
@@ -1220,6 +1224,9 @@ async def dashboard_resources(_=Depends(require_auth)):
 async def startup():
     global http_client
     init_db()
+    global ip_sweeper
+    ip_seats.db.init()
+    ip_sweeper = asyncio.create_task(ip_seats.sweep())
     global _dashboard_task, _dashboard_stop, _kr_sampler
     _kr_sampler = asyncio.create_task(_kr_sample_loop())
     _dashboard_stop = asyncio.Event()
@@ -1246,6 +1253,10 @@ async def startup():
 
 @app.on_event("shutdown")
 async def shutdown():
+    if ip_sweeper:
+        ip_sweeper.cancel()
+        await asyncio.gather(ip_sweeper, return_exceptions=True)
+    await ip_seats.stop()
     if _ki_job and not _ki_job.done():
         _ki_job.cancel()
         await asyncio.gather(_ki_job, return_exceptions=True)
@@ -1470,13 +1481,41 @@ def migrate_legacy_uuids():
     finally:
         conn.close()
 
-def get_client_ip(websocket: WebSocket) -> str:
-    forwarded = websocket.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    if websocket.client:
-        return websocket.client.host
-    return "unknown"
+def ip_account_limit(uid):
+    row = LINKS.get(uid)
+    if not row or not row.get('active'):
+        return None
+    expires = parse_expires_at(row.get('expires_at'))
+    if expires is not None and expires <= datetime.now(timezone.utc):
+        return None
+    return max(0, int(row.get('max_connections') or 0))
+
+
+ip_sweeper = None
+ip_seats = ip_slots.Seats(ip_slots.Registry(DB_FILE, CONFIG['secret']), CONFIG,
+                          ip_account_limit, lambda: http_client)
+
+
+@app.post('/api/node/ip-seats')
+async def ip_seat_api(request: Request):
+    mine = CONFIG.get('my_api_token') or ''
+    supplied = request.headers.get('X-Node-Token', '')
+    if not mine or not secrets.compare_digest(mine.encode(), supplied.encode()):
+        raise HTTPException(401, 'Unauthorized')
+    if get_panel_role() != 'master':
+        raise HTTPException(409, 'Not the master')
+    body = await request.json()
+    if not isinstance(body, dict):
+        raise HTTPException(400, 'Invalid request')
+    op = body.get('op')
+    if op == 'counts':
+        return JSONResponse({'result': await ip_seats.local('counts')}, headers={'Cache-Control':'no-store'})
+    uid, holder = body.get('uid'), body.get('holder')
+    if (op not in ('take','renew','drop') or not isinstance(uid,str) or not 1 <= len(uid) <= 128
+            or not isinstance(holder,str) or not re.fullmatch('[0-9a-f]{32}',holder)):
+        raise HTTPException(400, 'Invalid request')
+    return {'result': await ip_seats.local(op, uid, ip_slots.ip_text(body.get('ip')), holder)}
+
 
 def get_request_ip(request: Request) -> str:
     forwarded = request.headers.get("x-forwarded-for")
@@ -1485,10 +1524,6 @@ def get_request_ip(request: Request) -> str:
     if request.client:
         return request.client.host
     return "unknown"
-
-async def count_connections_for_link(uid: str) -> int:
-    async with connections_lock:
-        return sum(1 for info in connections.values() if info.get("uuid") == uid)
 
 async def remove_ip_from_link(uid: str, ip: str):
     async with connections_lock:
@@ -2524,9 +2559,7 @@ async def create_link(request: Request, _=Depends(require_auth)):
     limit_value = float(body.get("limit_value") or 0)
     limit_unit = body.get("limit_unit") or "GB"
     limit_bytes = 0 if limit_value <= 0 else parse_size_to_bytes(limit_value, limit_unit)
-    max_conn = int(body.get("max_connections") or 0)
-    if max_conn < 0:
-        max_conn = 0
+    max_conn = ip_slots.limit_value(body.get("max_connections"))
     days_valid = body.get("days_valid")
     expires_at: str | None = None
     if days_valid is not None:
@@ -2586,6 +2619,11 @@ async def create_link(request: Request, _=Depends(require_auth)):
 @app.get("/api/links")
 async def list_links(_=Depends(require_auth)):
     result = []
+    ip_counts = await ip_seats.counts()
+    local_counts = defaultdict(int)
+    async with connections_lock:
+        for connected in connections.values():
+            local_counts[connected.get('uuid')] += 1
     async with LINKS_LOCK:
         items = list(LINKS.items())
     for uid, data in items:
@@ -2600,7 +2638,8 @@ async def list_links(_=Depends(require_auth)):
             "expires_at": data.get("expires_at"),
             "variants": sanitize_variants(data.get("variants")),
             "port": data.get("port", DEFAULT_PORT),
-            "current_connections": await count_connections_for_link(uid),
+            "current_connections": local_counts[uid],
+            "active_ips": ip_counts.get(uid, 0) if ip_counts is not None else None,
             "external_config": data.get("external_config", ""),
             "vless_links": links_for_all_variants(data, uid),
         })
@@ -2610,6 +2649,8 @@ async def list_links(_=Depends(require_auth)):
 @app.patch("/api/links/{uid}")
 async def toggle_link(uid: str, request: Request, _=Depends(require_auth)):
     body = await request.json()
+    if 'max_connections' in body:
+        body['max_connections'] = ip_slots.limit_value(body['max_connections'])
     async with LINKS_LOCK:
         if uid not in LINKS:
             raise HTTPException(status_code=404, detail="link not found")
@@ -4317,7 +4358,6 @@ async def websocket_tunnel(websocket: WebSocket, auth: str, uuid: str):
         if not variant or not variant.get("enabled") or variant.get("transport") != "ws":
             await websocket.close(code=1008)
             return
-        max_conn = link_data.get("max_connections", 0)
         link_data_copy = dict(link_data)
 
     expires_at = parse_expires_at(link_data_copy.get("expires_at"))
@@ -4325,11 +4365,12 @@ async def websocket_tunnel(websocket: WebSocket, auth: str, uuid: str):
         await websocket.close(code=1008)
         return
 
-    if max_conn > 0:
-        current_conns = await count_connections_for_link(uuid)
-        if current_conns >= max_conn:
-            await websocket.close(code=1008)
-            return
+    try:
+        client_ip = ip_slots.peer_ip(websocket)
+        leave_ip = await ip_seats.join(uuid, client_ip, lambda: websocket.close(code=1008))
+    except HTTPException:
+        await websocket.close(code=1008)
+        return
 
     # Xray/V2Ray clients that request early data (ws ?ed=... in the link)
     # smuggle the first chunk of the VLESS request inside the
@@ -4345,11 +4386,10 @@ async def websocket_tunnel(websocket: WebSocket, auth: str, uuid: str):
             early_data = base64.urlsafe_b64decode(padded)
         except Exception:
             early_data = b""
-    await websocket.accept(subprotocol=early_data_hdr if early_data_hdr else None)
     writer = None
     conn_id = None
-    client_ip = get_client_ip(websocket)
     try:
+        await websocket.accept(subprotocol=early_data_hdr if early_data_hdr else None)
         if early_data:
             first_chunk = early_data
         else:
@@ -4448,10 +4488,11 @@ async def websocket_tunnel(websocket: WebSocket, auth: str, uuid: str):
         except Exception:
             pass
     finally:
+        leave_ip()
         if writer:
             try:
                 writer.close()
-                await writer.wait_closed()
+                await asyncio.wait_for(writer.wait_closed(), 2)
             except Exception:
                 pass
         if conn_id:
@@ -4744,6 +4785,11 @@ body[dir="rtl"]{direction:rtl;text-align:right}
 .sl-item{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)}
 .sl-k{color:var(--text3);font-size:11.5px}
 .sl-v{color:var(--text);font-weight:600;font-size:11.5px}
+.ip-picks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:3px 0}
+.ip-picks button{padding:7px 0;background:var(--surface3);color:inherit;border:1px solid var(--border);border-radius:9px;cursor:pointer;font:inherit;font-weight:bold}
+.ip-picks button[aria-pressed=true],.ip-picks button:hover{background:var(--gold-dim);border-color:var(--gold);color:var(--gold)}
+.ip-field small{font-size:11px;opacity:.8;line-height:1.65}
+.ki-cell b.ip-ok{color:#20b486}.ki-cell b.ip-warn{color:#df9c19}
 .fg{display:flex;flex-direction:column;gap:4px;margin-bottom:11px}
 .fl{font-size:9.5px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.08em}
 .fi,.fs{padding:8px 12px;border-radius:8px;border:1px solid var(--border);font-family:inherit;
@@ -5724,7 +5770,10 @@ body.light-mode #page-inbounds{--ki-copy:#007754;--ki-sub:#7235bd;--ki-qr:#0066a
       <div class="fg"><label class="fl" data-en="Traffic Limit" data-fa="محدودیت ترافیک">Traffic Limit</label><input class="fi" id="nv" type="number" min="0" step=".1" placeholder="0 = ∞"></div>
       <div class="fg" style="max-width:100px"><label class="fl" data-en="Unit" data-fa="واحد">Unit</label><select class="fs" id="nu"><option>GB</option></select></div>
     </div>
-    <div class="fg"><label class="fl" data-en="Max IPs" data-fa="حداکثر آی‌پی">Max IPs</label><input class="fi" id="nc" type="number" min="0" placeholder="0 = ∞"></div>
+    <div class="fg ip-field"><label for="nc" class="fl" data-fa="سقف آی‌پی هم‌زمان" data-en="Concurrent IP limit">Concurrent IP limit</label>
+      <div class="ip-picks" dir="ltr"><button type="button" data-cap="1" aria-pressed="false">1</button><button type="button" data-cap="2" aria-pressed="false">2</button><button type="button" data-cap="3" aria-pressed="false">3</button><button type="button" data-cap="4" aria-pressed="false">4</button><button type="button" data-cap="5" aria-pressed="false">5</button><button type="button" data-cap="0" aria-pressed="false">∞</button></div>
+      <input class="fi" id="nc" type="number" inputmode="numeric" min="0" max="2147483647" step="1" placeholder="0 = ∞" dir="ltr">
+      <small data-fa="عدد دلخواه وارد کن. صفر یا خالی یعنی نامحدود. هر آی‌پی در همهٔ نودها یک‌بار شمرده می‌شود." data-en="Enter a custom number. Blank or 0 = unlimited. Each IP counts once across all nodes.">Enter a custom number. Blank or 0 = unlimited. Each IP counts once across all nodes.</small></div>
     <div class="fg"><label class="fl" data-en="Days Valid" data-fa="روزهای اعتبار">Days Valid</label><input class="fi" id="nd" type="number" min="0" placeholder="0 = No expiry"></div>
     <div class="fg" style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-top:4px">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
@@ -5823,7 +5872,10 @@ body.light-mode #page-inbounds{--ki-copy:#007754;--ki-sub:#7235bd;--ki-qr:#0066a
       <div class="fg"><label class="fl" data-en="Traffic Limit" data-fa="محدودیت ترافیک">Traffic Limit</label><input class="fi" id="el" type="number" min="0" step=".1" placeholder="0 = ∞"></div>
       <div class="fg" style="max-width:100px"><label class="fl" data-en="Unit" data-fa="واحد">Unit</label><select class="fs" id="eu2"><option>GB</option></select></div>
     </div>
-    <div class="fg"><label class="fl" data-en="Max IPs" data-fa="حداکثر آی‌پی">Max IPs</label><input class="fi" id="ec" type="number" min="0" placeholder="0 = ∞"></div>
+    <div class="fg ip-field"><label for="ec" class="fl" data-fa="سقف آی‌پی هم‌زمان" data-en="Concurrent IP limit">Concurrent IP limit</label>
+      <div class="ip-picks" dir="ltr"><button type="button" data-cap="1" aria-pressed="false">1</button><button type="button" data-cap="2" aria-pressed="false">2</button><button type="button" data-cap="3" aria-pressed="false">3</button><button type="button" data-cap="4" aria-pressed="false">4</button><button type="button" data-cap="5" aria-pressed="false">5</button><button type="button" data-cap="0" aria-pressed="false">∞</button></div>
+      <input class="fi" id="ec" type="number" inputmode="numeric" min="0" max="2147483647" step="1" placeholder="0 = ∞" dir="ltr">
+      <small data-fa="عدد دلخواه وارد کن. صفر یا خالی یعنی نامحدود. هر آی‌پی در همهٔ نودها یک‌بار شمرده می‌شود." data-en="Enter a custom number. Blank or 0 = unlimited. Each IP counts once across all nodes.">Enter a custom number. Blank or 0 = unlimited. Each IP counts once across all nodes.</small></div>
     <div class="fg"><label class="fl" data-en="Extend Days" data-fa="افزایش روزها">Extend Days</label><input class="fi" id="ed" type="number" min="0" placeholder="0 = no change"></div>
     <div class="fg" style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-top:4px">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
@@ -6456,6 +6508,14 @@ async function kiRefresh(start=false){
     kiWatching=false;
   }finally{clearTimeout(timer);if(ticket===kiTicket)kiBusy(kiWatching)}
 }
+function ipPick(el){
+  el.closest('.ip-field').querySelectorAll('[data-cap]').forEach(b=>b.setAttribute('aria-pressed',String(el.validity.valid&&Number(el.value)===Number(b.dataset.cap))));
+}
+document.querySelectorAll('.ip-field input').forEach(el=>{
+  el.addEventListener('input',()=>ipPick(el));
+  el.closest('.ip-field').querySelectorAll('[data-cap]').forEach(b=>b.addEventListener('click',()=>{el.value=b.dataset.cap;ipPick(el)}));
+  ipPick(el);
+});
 function kiText(fa,en){return lang==='fa'?fa:en}
 function kiExpires(value){
   if(!value)return kiText('بدون انقضا','No expiry');
@@ -6475,7 +6535,8 @@ function renderLinks(links){
   const ord=new Map(allLinks.map((item,i)=>[item.uuid,allLinks.length-i]));
   const previous=new Map(Array.from(grid.children,e=>[e.dataset.uid,e]));
   links.forEach((l,idx)=>{
-    const uid=l.uuid,used=l.used_bytes||0,limit=l.limit_bytes||0,current=l.current_connections||0,max=l.max_connections||0;
+    const uid=l.uuid,used=l.used_bytes||0,limit=l.limit_bytes||0,current=l.active_ips,max=l.max_connections||0;
+    const ipState=current==null?'':max&&current>=max?'ki-alert':max&&current>0&&current===max-1?'ip-warn':'ip-ok';
     const pct=limit?Math.min(100,100*used/limit):0;
     const level=!limit?'free':pct>=85?'high':pct>=60?'warn':'low';
     const status=l.active?kiText('فعال','Active'):kiText('غیرفعال','Off');
@@ -6488,7 +6549,7 @@ function renderLinks(links){
       <div class="ki-switch"><span>${status}</span><button type="button" role="switch" aria-checked="${!!l.active}" aria-label="${kiText('فعال‌سازی','Enable')} ${name}" class="toggle ${l.active?'on':''}" data-ki="toggle"></button></div></div>
       <div class="ki-line"><span class="ki-label">${kiIcon('usage')}${kiText('مصرف','Used')}</span><bdi class="ki-num" dir="ltr">${krSize(used)} <small>/ ${limit?krSize(limit):'∞'}</small></bdi></div>
       <div class="ki-bar" data-level="${level}" title="${limit?pct.toFixed(1)+'%':kiText('نامحدود','Unlimited')}"><i style="width:${pct}%"></i></div>
-      <div class="ki-info"><div class="ki-cell"><span class="ki-label">${kiIcon('ips')}${kiText('آی‌پی‌ها','IPs')}</span><b dir="ltr" class="${max&&current>=max?'ki-alert':''}">${current} / ${max||'∞'}</b></div>
+      <div class="ki-info"><div class="ki-cell"><span class="ki-label">${kiIcon('ips')}${kiText('آی‌پی‌ها','IPs')}</span><b dir="ltr" class="${ipState}" title="${current==null?kiText('مستر در دسترس نیست','Master unavailable'):kiText('آی‌پی‌های یکتا در همهٔ نودها','Unique IPs across nodes')}">${current==null?'—':Number(current)} / ${max||'∞'}</b></div>
       <div class="ki-cell"><span class="ki-label">${kiIcon('clock')}${kiText('انقضا','Expiry')}</span><b class="${l.expires_at&&Date.parse(l.expires_at)<=Date.now()?'ki-alert':''}">${kiExpires(l.expires_at)}</b></div></div>`;
     // Keep action buttons and any open menu mounted during periodic stats updates.
     if(!card.lastElementChild){
@@ -6591,7 +6652,8 @@ async function createLink(){
   if(!label){toast('نام الزامی است',true);return}
   if(!$m('n_vless_enabled').checked && !$m('n_trojan_enabled').checked){toast('Enable at least one protocol (VLESS or Trojan)',true);return}
   const v=parseFloat($m('nv').value)||0;
-  const mc=parseInt($m('nc').value)||0;
+  if(!$m('nc').reportValidity())return;
+  const mc=Number($m('nc').value);
   const days=parseInt($m('nd').value)||0;
   const extEnabled=$m('n_external_enabled')?.checked;
   const extConfig=extEnabled ? ($m('n_external_config')?.value||'').trim() : '';
@@ -6601,7 +6663,7 @@ async function createLink(){
     const r=await fetch('/api/links',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     if(!r.ok)throw new Error();
     toast('Created');
-    $m('nl').value='';$m('nv').value='';$m('nc').value='';$m('nd').value='';
+    $m('nl').value='';$m('nv').value='';$m('nc').value='';ipPick($m('nc'));$m('nd').value='';
     $m('n_external_enabled').checked=false;
     $m('n_external_config').value='';
     $m('n_external_box').style.display='none';
@@ -6621,7 +6683,7 @@ $m('en2').addEventListener('input',()=>kiNameError());
 $m('en2').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();saveEdit()}});
 function kiFields(){
   return {label:$m('en2').value.trim(),limit_value:parseFloat($m('el').value)||0,
-    max_connections:parseInt($m('ec').value,10)||0,
+    max_connections:Number($m('ec').value),
     external_config:$m('e_external_enabled').checked?$m('e_external_config').value.trim():'',
     ...readVariantFields('e','vless'),...readVariantFields('e','trojan')};
 }
@@ -6629,7 +6691,7 @@ function showEditMo(uid){
   const l=allLinks.find(x=>x.uuid===uid);if(!l)return;
   $m('eu').value=uid;$m('en2').value=l.label;kiNameError();
   $m('el').value=l.limit_bytes>0?(l.limit_bytes/1073741824):'';
-  $m('ec').value=l.max_connections>0?l.max_connections:'';$m('ed').value='';
+  $m('ec').value=l.max_connections>0?l.max_connections:'';ipPick($m('ec'));$m('ed').value='';
   $m('e_external_enabled').checked=!!l.external_config;
   $m('e_external_config').value=l.external_config||'';toggleExternalBox('e');
   const variants=l.variants||{};
@@ -6641,7 +6703,7 @@ function showEditMo(uid){
 }
 async function saveEdit(){
   const uid=$m('eu').value,save=$m('ki-save'),modal=$m('mo-edit');
-  if(!kiInitial||save.disabled)return;
+  if(!kiInitial||save.disabled||!$m('ec').reportValidity())return;
   const current=kiFields(),label=current.label;
   if(!label)return kiNameError(kiText('نام اینباند را وارد کن.','Enter a name.'));
   if(Array.from(label).length>60)return kiNameError(kiText('نام باید حداکثر ۶۰ نویسه باشد.','Use up to 60 characters.'));
