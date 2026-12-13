@@ -2416,6 +2416,16 @@ async def toggle_link(uid: str, request: Request, _=Depends(require_auth)):
     async with LINKS_LOCK:
         if uid not in LINKS:
             raise HTTPException(status_code=404, detail="link not found")
+        if "label" in body:
+            raw_label = body["label"]
+            new_label = raw_label.strip() if isinstance(raw_label, str) else ""
+            if not (1 <= len(new_label) <= 60) or not all(
+                c.isalnum() or c in "-_. \u200c\u200d" or "\U0001F1E6" <= c <= "\U0001F1FF"
+                or "\u064b" <= c <= "\u065f" for c in new_label
+            ) or not any(c.isalnum() or c in "-_." or "\U0001F1E6" <= c <= "\U0001F1FF" for c in new_label):
+                raise HTTPException(status_code=400, detail="invalid_label")
+            if any(other != uid and row["label"] == new_label for other, row in LINKS.items()):
+                raise HTTPException(status_code=409, detail="duplicate_label")
         if "active" in body:
             LINKS[uid]["active"] = bool(body["active"])
         if "limit_value" in body:
@@ -2429,7 +2439,7 @@ async def toggle_link(uid: str, request: Request, _=Depends(require_auth)):
         if "external_config" in body:
             LINKS[uid]["external_config"] = str(body.get("external_config") or "").strip()
         if "label" in body:
-            LINKS[uid]["label"] = str(body["label"])[:60]
+            LINKS[uid]["label"] = new_label
         if "max_connections" in body:
             mc = int(body["max_connections"] or 0)
             LINKS[uid]["max_connections"] = mc if mc >= 0 else 0
@@ -2438,7 +2448,8 @@ async def toggle_link(uid: str, request: Request, _=Depends(require_auth)):
         if any(k in body for k in variant_keys):
             LINKS[uid]["variants"] = variants_from_body(body, base=sanitize_variants(LINKS[uid].get("variants")))
         # پورت همیشه 443 است — دیگه از ورودی کاربر خونده نمی‌شه
-        LINKS[uid]["port"] = DEFAULT_PORT
+        if set(body) != {"label"}:
+            LINKS[uid]["port"] = DEFAULT_PORT
         if "days_valid" in body:
             try:
                 dv = int(body["days_valid"])
@@ -4953,6 +4964,74 @@ html:not(.login-scene) body:not(.light-mode) #sb .nav-item:not(.logout-mob):is(:
 body.light-mode #sb .nav-item.active{background:#dcf7ef;border-color:#82cbb8;color:#00634e;box-shadow:none}
 body.light-mode #sb .nav-item.active::before{opacity:0}
 #sb .nav-item.logout-mob .nav-icon,.logout-float svg{color:var(--red)}
+/* Karasu 04 – Inbounds */
+#page-inbounds{--ki-copy:#47e9b9;--ki-sub:#c6a3ff;--ki-qr:#65caff;--ki-edit:#ffbf69;--ki-danger:#ff8b96;--ki-low:#17d9a1;--ki-track:#242630;--ki-ink:#c0bfce}
+body.light-mode #page-inbounds{--ki-copy:#007754;--ki-sub:#7235bd;--ki-qr:#0066a4;--ki-edit:#914800;--ki-danger:#bd2340;--ki-low:#00966b;--ki-track:#e5e8f0;--ki-ink:#57536b}
+#page-inbounds .page-title,.ki-head,.ki-identity,.ki-switch,.ki-line,.ki-cell,.ki-label,.ki-action{display:flex;align-items:center}
+#page-inbounds .page-title{gap:10px}
+#ki-count{font-size:13px;color:var(--ki-sub);padding:2px 10px;line-height:21px;letter-spacing:0;border-radius:8px;background:#af78fb20;font-weight:700}
+#page-inbounds .tb{margin:0 0 18px;gap:10px}
+#page-inbounds .tb input{font-size:13px;height:41px;border-radius:10px}
+#page-inbounds .chip{font-size:12px}
+#page-inbounds .kr-list-shell{overflow:visible!important;container-type:inline-size}
+#page-inbounds .kr-list-shell::before{display:none}
+#page-inbounds #dcards{display:grid!important;grid-template-columns:minmax(0,1fr);padding:0;gap:16px}
+@container (min-width:730px){#page-inbounds #dcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (min-width:1110px){#page-inbounds #dcards:has(>:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr))}}
+#page-inbounds .ki-card{display:flex;flex-direction:column;container-type:inline-size;gap:0;position:relative;min-width:0;overflow:visible;isolation:isolate;padding:18px clamp(14px,1.45vw,22px) 16px;border:1px solid var(--border);border-radius:18px;background:linear-gradient(200deg,#ae76ff0a,transparent 40%),var(--surface);color:var(--text);font-size:13px;transform:none;box-shadow:0 6px 18px #14122b0a}
+#page-inbounds .ki-card::before{display:none}
+#page-inbounds .ki-card:has(.ki-pop:not([hidden])){z-index:5}
+.ki-head,.ki-line,.ki-cell{justify-content:space-between;gap:8px}
+.ki-head{min-height:30px}
+.ki-identity{min-width:0;gap:9px}
+.ki-index{color:var(--text3);font-size:12px;font-weight:600}
+.ki-name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17px;line-height:28px;font-weight:700}
+.ki-proto{white-space:nowrap;font:700 10px/16px Inter,Vazirmatn,sans-serif;padding:1px 6px;letter-spacing:.2px;border-radius:6px;color:var(--ki-sub);background:#b783ff15;border:1px solid #c697ff35}
+.ki-switch{flex-shrink:0;gap:7px;color:var(--text3);font-size:12px;font-weight:600;white-space:nowrap}
+.ki-switch:has(.on){color:var(--ki-copy)}
+.ki-line{margin:16px 0 8px}
+.ki-label{gap:6px;font-size:13px;color:var(--ki-ink);white-space:nowrap}
+.ki-card svg{display:block;width:15px;height:15px;overflow:visible;flex:none}
+.ki-label svg{color:var(--text3)}
+.ki-num,.ki-cell b{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px;font-weight:700}
+.ki-num small{font-size:13px;font-weight:500;color:var(--ki-ink)}
+.ki-bar{border-radius:8px;height:5px;background:var(--ki-track);overflow:hidden}
+.ki-bar i{display:block;height:100%;border-radius:inherit;background:var(--ki-low)}
+.ki-bar[data-level=warn] i{background:#f5ab44}.ki-bar[data-level=high] i{background:#fa687d}
+.ki-bar[data-level=free]{background:repeating-linear-gradient(120deg,var(--ki-track) 0 4px,transparent 4px 8px),#9691ab20}
+.ki-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:17px 0 15px;line-height:22px}
+.ki-cell:first-child{padding-inline-end:14px;border-inline-end:1px solid var(--border)}.ki-cell:last-child{padding-inline-start:14px}
+.ki-cell b{font-size:13px;font-weight:600}.ki-cell b.ki-alert{color:var(--ki-danger)}
+.ki-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 36px;gap:7px;border-top:1px solid var(--border);padding-top:14px;position:relative}
+.ki-action{cursor:pointer;justify-content:center;gap:6px;min-height:36px;min-width:0;padding:0 3px;white-space:nowrap;font:600 12px/18px Inter,Vazirmatn,sans-serif;border:1px solid var(--border);color:var(--tone);background:transparent;background:linear-gradient(160deg,color-mix(in srgb,var(--tone) 15%,transparent),color-mix(in srgb,var(--tone) 6%,transparent));border-color:color-mix(in srgb,var(--tone) 24%,transparent);border-radius:9px;transition:background-color .16s,border-color .16s,box-shadow .16s}
+.ki-action:hover,.ki-action[aria-expanded=true]{background-color:color-mix(in srgb,var(--tone) 11%,transparent);border-color:color-mix(in srgb,var(--tone) 53%,transparent);box-shadow:0 2px 12px color-mix(in srgb,var(--tone) 11%,transparent)}
+.ki-card button:focus-visible{outline:2px solid var(--ki-sub);outline-offset:2px}
+.ki-copy{--tone:var(--ki-copy)}.ki-sub{--tone:var(--ki-sub)}.ki-qr{--tone:var(--ki-qr)}.ki-edit{--tone:var(--ki-edit)}.ki-more{--tone:var(--ki-ink)}.ki-del{--tone:var(--ki-danger);padding:0 14px}
+.ki-pop{position:absolute;inset-inline-end:0;bottom:calc(100% - 6px);padding:5px;border:1px solid var(--border);background:var(--surface);box-shadow:0 5px 26px #0004;border-radius:12px;z-index:2}
+.ki-pop[hidden]{display:none}
+#mo-edit #et{padding:0 28px;overflow-wrap:anywhere;line-height:1.6;letter-spacing:0;text-align:center}
+#mo-edit #en2{font-size:15px;text-align:start}
+#mo-edit #en2[aria-invalid=true]{border-color:var(--red)}
+#ki-name-note{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:var(--text3);margin-top:5px}
+#ki-name-error{color:var(--red);font-size:12px;line-height:1.7}
+@container (max-width:372px){
+ .ki-actions{gap:5px;grid-template-columns:repeat(4,minmax(0,1fr)) 33px}
+ .ki-action{gap:4px;font-size:11px}.ki-action svg{width:13px;height:13px}
+ .ki-cell:first-child{padding-inline-end:8px}.ki-cell:last-child{padding-inline-start:8px}
+ .ki-cell,.ki-label,.ki-switch,.ki-identity{gap:5px}.ki-cell b,.ki-label{font-size:12px}
+ .ki-name{font-size:15px}.ki-proto{font-size:9px;padding:1px 4px}.ki-switch{font-size:11px}
+}
+@container (max-width:312px){
+ .ki-cell{flex-direction:column;gap:3px}.ki-switch span{display:none}.ki-action:not(.ki-more,.ki-del){flex-direction:column;gap:1px;padding:4px 0}
+ .ki-index{font-size:10px}.ki-line .ki-label svg{display:none}.ki-num,.ki-num small{font-size:12px}
+}
+@media(max-width:768px){
+ #page-inbounds #dcards{grid-template-columns:minmax(0,1fr)!important;gap:14px}
+ #page-inbounds .ki-card{padding:15px 13px 13px}
+ .ki-action{min-height:42px}.ki-actions{padding-top:12px}.ki-info{padding:14px 0}
+ .ki-switch .toggle::before{content:'';position:absolute;inset:-12px 0}
+}
+@media(max-width:510px){#page-inbounds .search-wrap{flex-basis:100%}#page-inbounds .filter-chips{width:100%}#page-inbounds .chip{flex:1}}
 </style>
 </head>
 <body>
@@ -5159,8 +5238,7 @@ body.light-mode #sb .nav-item.active::before{opacity:0}
     <section class="page" id="page-inbounds">
       <div class="page-header">
         <div>
-          <div class="page-title" data-en="Inbounds" data-fa="اینباندها">Inbounds</div>
-          <div class="page-sub" data-en="VLESS over WebSocket · TLS" data-fa="VLESS روی WebSocket با TLS">VLESS over WebSocket · TLS</div>
+          <div class="page-title"><span data-en="Inbounds" data-fa="اینباندها">Inbounds</span><span id="ki-count">0</span></div>
         </div>
         <button class="btn btn-gold" onclick="showAddMo()" data-en="+ Add" data-fa="+ افزودن">+ Add</button>
       </div>
@@ -5177,7 +5255,6 @@ body.light-mode #sb .nav-item.active::before{opacity:0}
       </div>
             <div class="card kr-list-shell" style="padding:0;overflow:hidden;background:transparent;border:none;box-shadow:none">
         <div class="d-cards" id="dcards"></div>
-        <div class="m-cards" id="mcards"></div>
         <div class="empty" id="lempty" style="display:none" data-en="No inbounds found" data-fa="هیچ اینباندی یافت نشد">No inbounds found</div>
       </div>
     </section>
@@ -5506,7 +5583,10 @@ body.light-mode #sb .nav-item.active::before{opacity:0}
     <button class="mo-close" onclick="document.getElementById('mo-edit').classList.remove('show')">✕</button>
     <div class="mo-title" id="et">EDIT INBOUND</div>
     <input type="hidden" id="eu">
-    <div class="fg"><label class="fl" data-en="Name" data-fa="نام">Name</label><input class="fi" id="en2" readonly style="opacity:.5;cursor:not-allowed"></div>
+    <div class="fg"><label class="fl" for="en2" data-en="Inbound name" data-fa="نام اینباند">Inbound name</label>
+      <input class="fi" id="en2" dir="auto" autocomplete="off" required aria-describedby="ki-name-error ki-count-name">
+      <div id="ki-name-note"><span id="ki-name-error" role="alert"></span><span id="ki-count-name" dir="ltr"></span></div>
+    </div>
     <div class="fg" style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-top:4px">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
         <input type="checkbox" id="e_external_enabled" style="width:16px;height:16px;accent-color:var(--gold)" onchange="toggleExternalBox('e')">
@@ -5594,7 +5674,7 @@ body.light-mode #sb .nav-item.active::before{opacity:0}
       <input class="fi" value="443" readonly style="cursor:not-allowed">
     </div>
     <div style="display:flex;gap:10px;margin-top:16px">
-      <button class="btn btn-gold" onclick="saveEdit()" style="flex:1;justify-content:center;padding:12px" data-en="SAVE" data-fa="ذخیره">SAVE</button>
+      <button class="btn btn-gold" id="ki-save" onclick="saveEdit()" style="flex:1;justify-content:center;padding:12px" data-en="SAVE" data-fa="ذخیره">SAVE</button>
       <button class="btn btn-danger" onclick="resetTraf()" style="padding:12px" data-en="Reset" data-fa="بازنشانی">Reset</button>
     </div>
   </div>
@@ -6093,91 +6173,79 @@ function processAlertsAndCharts(){
   }
 }
 
-function renderLinks(links){
-  const dc=$m('dcards');
-  const mc=$m('mcards');
-  const em=$m('lempty');
-  if(!links||!links.length){
-    if(dc)dc.innerHTML='';mc.innerHTML='';em.style.display='block';
-    em.textContent=em.getAttribute('data-'+lang)||'No inbounds found';
-    return;
-  }
-  em.style.display='none';
-  let idx=links.length;
-  const rows=links.map(l=>{
-    const u=l.used_bytes||0;
-    const lim=l.limit_bytes||0;
-    const pct=lim>0?Math.min(100,(u/lim)*100):0;
-    const col=pct>90?'var(--red)':pct>70?'var(--yellow)':'var(--gold)';
-    const ex=fmtExp(l.expires_at);
-    const ec=ex==='Expired'?'var(--red)':ex==='∞'?'var(--text3)':'var(--text2)';
-    const i=idx--;
-    const cc=l.current_connections||0;
-    const mc2=l.max_connections||0;
-    return{l,pct,col,ex,ec,i,cc,mc2,u,lim};
-  });
-
-  const editText=tr('edit');
-  const copyText=tr('copy');
-  const subText=tr('sub');
-  const qrText=tr('qr');
-  const delText=tr('del');
-
-  // ── Desktop cards ──
-  if(dc){
-    dc.innerHTML=rows.map(r=>`<div class="d-card">
-      <div class="d-card-hd">
-        <span class="d-card-idx">#${r.i}</span>
-        <span class="d-card-name">${esc(r.l.label)}</span>
-        <span class="tag tag-vless">${protoBadge(r.l.variants)}</span>
-        <button class="toggle ${r.l.active?'on':''}" data-uid="${r.l.uuid}" onclick="togLink(this)" style="margin-left:auto"></button>
-      </div>
-
-      <div class="d-card-usage">
-        <span class="val">${fmtB(r.u)} / ${fmtLim(r.lim)}</span>
-        <div class="bar"><div class="fill" style="width:${r.pct}%;background:${r.col}"></div></div>
-        <span class="lim">${fmtLim(r.lim)}</span>
-      </div>
-
-      <div class="d-card-info">
-        <span class="item">⏳ <span style="color:${r.ec};font-weight:700">${r.ex}</span></span>
-        <span class="item">👥 <span style="font-weight:700;color:${r.mc2>0&&r.cc>=r.mc2?'var(--red)':'var(--text2)'}">${r.cc}/${r.mc2||'∞'}</span> IPs</span>
-        <span class="tag ${r.l.active?'tag-on':'tag-off'}">${r.l.active?'ON':'OFF'}</span>
-      </div>
-
-      <div class="d-card-actions">
-        <button class="act-btn act-edit" onclick="showEditMo('${r.l.uuid}')">✏️ ${editText}</button>
-        <button class="act-btn act-copy" onclick="cpLink('${esc((r.l.vless_links||[]).join(String.fromCharCode(10)))}')">📋 ${copyText}</button>
-        <button class="act-btn act-sub" onclick="cpSub('${r.l.uuid}')">🌐 ${subText}</button>
-        <button class="act-btn act-qr" onclick="showQR('${esc((r.l.vless_links||[])[0]||'')}')">📱 ${qrText}</button>
-        <button class="act-btn act-del" onclick="delLink('${r.l.uuid}')">🗑️ ${delText}</button>
-      </div>
-    </div>`).join('');
-  }
-
-  // ── Mobile cards (unchanged) ──
-  mc.innerHTML=rows.map(r=>`<div class="m-card">
-    <div class="m-card-hd">
-      <div style="display:flex;align-items:center;gap:7px">
-        <span style="font-size:11px;color:var(--text3)">#${r.i}</span>
-        <span style="font-weight:600;font-size:14px">${esc(r.l.label)}</span>
-        <span class="tag tag-vless">${protoBadge(r.l.variants)}</span>
-      </div>
-      <button class="toggle ${r.l.active?'on':''}" data-uid="${r.l.uuid}" onclick="togLink(this)"></button>
-    </div>
-    <div class="pill"><span class="pill-used">${fmtB(r.u)}</span><div class="pill-bar"><div class="pill-fill" style="width:${r.pct}%;background:${r.col}"></div></div><span class="pill-lim">${fmtLim(r.lim)}</span></div>
-    <div style="font-size:11.5px;color:${r.ec};margin-top:6px;font-weight:600">⏳ ${r.ex} · ${r.cc}/${r.mc2||'∞'} IPs</div>
-    <div class="m-card-acts">
-      <button class="act-btn act-edit" onclick="showEditMo('${r.l.uuid}')">${editText}</button>
-      <button class="act-btn act-copy" onclick="cpLink('${esc((r.l.vless_links||[]).join(String.fromCharCode(10)))}')">${copyText}</button>
-      <button class="act-btn act-sub" onclick="cpSub('${r.l.uuid}')">${subText}</button>
-      <button class="act-btn act-qr" onclick="showQR('${esc((r.l.vless_links||[])[0]||'')}')">${qrText}</button>
-      <button class="act-btn act-del" onclick="delLink('${r.l.uuid}')">${delText}</button>
-    </div>
-  </div>`).join('');
-  
-  processAlertsAndCharts();
+// A single responsive card grid, shared by mobile and desktop.
+function kiIcon(key){
+  const d={usage:'M2 13h5l4-10 4 17 3-7h4',ips:'M12 2l8 4.8v9.5L12 22l-8-5.7V6.8z M8 12l3 3 5-6',clock:'M12 3a9 9 0 1 0 .01 0M12 7v6l4 2',copy:'M8 8h13v13H8zM16 5V3H3v13h2',sub:'M9 15l6-6M13 5l1-1a4.4 4.4 0 1 1 6 6l-3 3a4.4 4.4 0 0 1-6 .2M11 19l-1 1a4.4 4.4 0 1 1-6-6l3-3a4.4 4.4 0 0 1 6-.2',edit:'M4 16L17 3l4 4-13 13H4zM14 6l4 4M14 20h7',qr:'M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM14 14h3v3h4M14 20h1M21 21h-2M21 13v1',more:'M5 12h.4M12 12h.4M19 12h.4',del:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7'}[key];
+  return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${key==='more'?3:1.75}" stroke-linecap="square" stroke-linejoin="miter"><path d="${d}"/></svg>`;
 }
+function kiText(fa,en){return lang==='fa'?fa:en}
+function kiExpires(value){
+  if(!value)return kiText('بدون انقضا','No expiry');
+  const ms=Date.parse(value)-Date.now();if(!Number.isFinite(ms))return '–';
+  if(ms<=0)return kiText('منقضی','Expired');
+  const [unit,label]=ms>=86400000?[86400000,kiText('روز','d')]:ms>=3600000?[3600000,kiText('ساعت','h')]:[60000,kiText('دقیقه','min')];
+  return Math.ceil(ms/unit).toLocaleString(lang==='fa'?'fa-IR':'en-US')+' '+label;
+}
+function kiDismiss(focus=false){
+  const open=document.querySelector('#dcards .ki-more[aria-expanded=true]');if(!open)return;
+  open.setAttribute('aria-expanded','false');open.nextElementSibling.hidden=true;if(focus)open.focus();
+}
+function renderLinks(links){
+  const grid=$m('dcards'),empty=$m('lempty');
+  $m('ki-count').textContent=allLinks.length.toLocaleString(lang==='fa'?'fa-IR':'en-US');
+  empty.style.display=links.length?'none':'block';empty.textContent=empty.getAttribute('data-'+lang);
+  const ord=new Map(allLinks.map((item,i)=>[item.uuid,allLinks.length-i]));
+  const previous=new Map(Array.from(grid.children,e=>[e.dataset.uid,e]));
+  links.forEach((l,idx)=>{
+    const uid=l.uuid,used=l.used_bytes||0,limit=l.limit_bytes||0,current=l.current_connections||0,max=l.max_connections||0;
+    const pct=limit?Math.min(100,100*used/limit):0;
+    const level=!limit?'free':pct>=85?'high':pct>=60?'warn':'low';
+    const status=l.active?kiText('فعال','Active'):kiText('غیرفعال','Off');
+    const name=esc(String(l.label).replaceAll('&','&amp;'));
+    let card=previous.get(uid);previous.delete(uid);
+    if(!card){card=document.createElement('article');card.className='d-card ki-card';card.dataset.uid=uid}
+    if(grid.children[idx]!==card)grid.insertBefore(card,grid.children[idx]||null);
+    const action=(k,label)=>`<button type="button" class="ki-action ki-${k}" data-ki="${k}">${kiIcon(k)}${label}</button>`;
+    const content=`<div class="ki-head"><div class="ki-identity"><span class="ki-index" dir="ltr">#${ord.get(uid)}</span><bdi class="ki-name" dir="auto" title="${name}">${name}</bdi><span class="ki-proto" dir="ltr">${protoBadge(l.variants)}</span></div>
+      <div class="ki-switch"><span>${status}</span><button type="button" role="switch" aria-checked="${!!l.active}" aria-label="${kiText('فعال‌سازی','Enable')} ${name}" class="toggle ${l.active?'on':''}" data-ki="toggle"></button></div></div>
+      <div class="ki-line"><span class="ki-label">${kiIcon('usage')}${kiText('مصرف','Used')}</span><bdi class="ki-num" dir="ltr">${krSize(used)} <small>/ ${limit?krSize(limit):'∞'}</small></bdi></div>
+      <div class="ki-bar" data-level="${level}" title="${limit?pct.toFixed(1)+'%':kiText('نامحدود','Unlimited')}"><i style="width:${pct}%"></i></div>
+      <div class="ki-info"><div class="ki-cell"><span class="ki-label">${kiIcon('ips')}${kiText('آی‌پی‌ها','IPs')}</span><b dir="ltr" class="${max&&current>=max?'ki-alert':''}">${current} / ${max||'∞'}</b></div>
+      <div class="ki-cell"><span class="ki-label">${kiIcon('clock')}${kiText('انقضا','Expiry')}</span><b class="${l.expires_at&&Date.parse(l.expires_at)<=Date.now()?'ki-alert':''}">${kiExpires(l.expires_at)}</b></div></div>`;
+    // Keep action buttons and any open menu mounted during periodic stats updates.
+    if(!card.lastElementChild){
+      card.innerHTML=`<div class="ki-data"></div><div class="ki-actions"></div>`;
+    }
+    if(card._data!==content){
+      const focused=!!document.activeElement&&document.activeElement===card.querySelector('.toggle');
+      card.firstElementChild.innerHTML=content;card._data=content;
+      const toggle=card.querySelector('.toggle');toggle.dataset.uid=uid;
+      if(focused)toggle.focus({preventScroll:true});
+    }
+    if(card.lang!==lang){
+      card.lang=lang;card.lastElementChild.innerHTML=action('copy',tr('copy'))+action('sub',tr('sub'))+action('qr','QR')+action('edit',tr('edit'))+
+        `<button type="button" data-ki="more" class="ki-action ki-more" aria-label="${kiText('گزینه‌های بیشتر','More options')}" aria-expanded="false">${kiIcon('more')}</button><div class="ki-pop" hidden>${action('del',kiText('حذف اینباند','Delete inbound'))}</div>`;
+    }
+  });
+  previous.forEach(el=>el.remove());processAlertsAndCharts();
+}
+$m('dcards').addEventListener('click',event=>{
+  const btn=event.target.closest('[data-ki]');if(!btn)return;
+  const uid=btn.closest('.ki-card').dataset.uid,l=allLinks.find(x=>x.uuid===uid);if(!l)return;
+  const expanded=btn.getAttribute('aria-expanded')==='true';kiDismiss();
+  switch(btn.dataset.ki){
+    case 'more':if(!expanded){btn.setAttribute('aria-expanded','true');btn.nextElementSibling.hidden=false}break;
+    case 'toggle':togLink(btn);break;
+    case 'copy':cpLink((l.vless_links||[]).join('\n'));break;
+    case 'sub':cpSub(uid);break;
+    case 'qr':showQR((l.vless_links||[])[0]||'');break;
+    case 'edit':showEditMo(uid);break;
+    case 'del':btn.parentElement.previousElementSibling.focus();delLink(uid);break;
+  }
+});
+document.addEventListener('click',e=>{if(!e.target.closest('#dcards [data-ki]'))kiDismiss()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')kiDismiss(true)});
+document.addEventListener('focusin',e=>{if(!e.target.closest('.ki-actions:has(.ki-more[aria-expanded=true])'))kiDismiss()});
 
 async function togLink(el){
   const uid=el.dataset.uid;
@@ -6264,37 +6332,60 @@ async function createLink(){
   }catch(e){toast('Error creating link',true)}
 }
 
-function showEditMo(uid){
-  const l=allLinks.find(x=>x.uuid===uid);
-  if(!l)return;
-  $m('eu').value=uid;
-  $m('en2').value=l.label;
-  $m('el').value=l.limit_bytes>0?(l.limit_bytes/1073741824):'';
-  $m('ec').value=l.max_connections>0?l.max_connections:'';
-  $m('ed').value='';
-  const variants=l.variants||{};
-  fillVariantFields('e','vless',variants.vless);
-  fillVariantFields('e','trojan',variants.trojan);
-  $m('et').textContent=(lang==='fa'?'ویرایش: ':'EDIT: ')+l.label;
-  $m('mo-edit').classList.add('show');
+let kiInitial=null;
+function kiNameError(message=''){
+  $m('en2').setAttribute('aria-invalid',String(!!message));
+  $m('ki-name-error').textContent=message;
+  $m('ki-count-name').textContent=Array.from($m('en2').value.trim()).length+' / 60';
+  if(message)$m('en2').focus();
 }
-
+$m('en2').addEventListener('input',()=>kiNameError());
+$m('en2').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();saveEdit()}});
+function kiFields(){
+  return {label:$m('en2').value.trim(),limit_value:parseFloat($m('el').value)||0,
+    max_connections:parseInt($m('ec').value,10)||0,
+    external_config:$m('e_external_enabled').checked?$m('e_external_config').value.trim():'',
+    ...readVariantFields('e','vless'),...readVariantFields('e','trojan')};
+}
+function showEditMo(uid){
+  const l=allLinks.find(x=>x.uuid===uid);if(!l)return;
+  $m('eu').value=uid;$m('en2').value=l.label;kiNameError();
+  $m('el').value=l.limit_bytes>0?(l.limit_bytes/1073741824):'';
+  $m('ec').value=l.max_connections>0?l.max_connections:'';$m('ed').value='';
+  $m('e_external_enabled').checked=!!l.external_config;
+  $m('e_external_config').value=l.external_config||'';toggleExternalBox('e');
+  const variants=l.variants||{};
+  fillVariantFields('e','vless',variants.vless);fillVariantFields('e','trojan',variants.trojan);
+  kiInitial=kiFields();
+  $m('et').textContent=kiText('ویرایش اینباند','Edit inbound');
+  const modal=$m('mo-edit');modal.classList.add('show');modal.querySelector('.mo-box').scrollTop=0;
+  if(matchMedia('(pointer:fine)').matches)$m('en2').focus({preventScroll:true});
+}
 async function saveEdit(){
-  const uid=$m('eu').value;
-  if(!$m('e_vless_enabled').checked && !$m('e_trojan_enabled').checked){toast('Enable at least one protocol (VLESS or Trojan)',true);return}
-  const v=parseFloat($m('el').value)||0;
-  const mc=parseInt($m('ec').value)||0;
-  const days=parseInt($m('ed').value)||0;
-  const extEnabled=$m('e_external_enabled')?.checked;
-  const extConfig=extEnabled ? ($m('e_external_config')?.value||'').trim() : '';
-  if(extConfig && !/^(vless|trojan):\/\//.test(extConfig)){toast('کانفیگ خارجی نامعتبر است',true);return}
-  const body=Object.assign({limit_value:v,limit_unit:'GB',max_connections:mc,external_config:extConfig},readVariantFields('e','vless'),readVariantFields('e','trojan'));
-  if(days>0)body.days_valid=days;
+  const uid=$m('eu').value,save=$m('ki-save'),modal=$m('mo-edit');
+  if(!kiInitial||save.disabled)return;
+  const current=kiFields(),label=current.label;
+  if(!label)return kiNameError(kiText('نام اینباند را وارد کن.','Enter a name.'));
+  if(Array.from(label).length>60)return kiNameError(kiText('نام باید حداکثر ۶۰ نویسه باشد.','Use up to 60 characters.'));
+  if(!current.vless_enabled&&!current.trojan_enabled){toast(kiText('حداقل یک پروتکل را فعال کن.','Choose a protocol.'),true);return}
+  const body={};
+  for(const [key,value] of Object.entries(current))if(value!==kiInitial[key])body[key]=value;
+  if('limit_value' in body)body.limit_unit='GB';
+  const days=parseInt($m('ed').value,10)||0;if(days>0)body.days_valid=days;
+  if(body.external_config&&!/^(vless|trojan):\/\//.test(body.external_config)){toast(kiText('کانفیگ خارجی نامعتبر است','Invalid external config'),true);return}
+  if(!Object.keys(body).length){modal.classList.remove('show');return}
+  save.disabled=true;
   try{
     const r=await fetch('/api/links/'+uid,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    if(!r.ok)throw new Error();
-    toast('Updated');$m('mo-edit').classList.remove('show');await loadLinks();
-  }catch(e){toast('Error updating',true)}
+    if(!r.ok){
+      if(r.status===409)return kiNameError(kiText('این نام قبلاً استفاده شده، نام دیگری انتخاب کن.','This name is taken.'));
+      if(r.status===400&&(await r.json().catch(()=>({}))).detail==='invalid_label')return kiNameError(kiText('از حروف، عدد، فاصله، پرچم یا نقطه، خط تیره و زیرخط استفاده کن.','Use letters, digits, spaces, flags, dots, dashes or underscores.'));
+      throw Error();
+    }
+    if($m('eu').value===uid)modal.classList.remove('show');
+    if(body.label&&$m('srch').value&&!label.toLowerCase().includes($m('srch').value.toLowerCase()))$m('srch').value='';
+    await loadLinks();toast(kiText('تغییرات ذخیره شد','Changes saved'));
+  }catch(e){toast(kiText('ذخیره انجام نشد. دوباره تلاش کن.','Could not save changes.'),true)}finally{save.disabled=false}
 }
 
 async function resetTraf(){
@@ -6308,11 +6399,12 @@ async function resetTraf(){
 }
 
 async function delLink(uid){
-  if(!confirm('Delete this inbound?'))return;
+  const entry=allLinks.find(l=>l.uuid===uid);if(!entry)return;
+  if(!confirm(kiText(`اینباند «${entry.label}» حذف شود؟ این کار قابل بازگشت نیست.`,`Delete “${entry.label}”? This cannot be undone.`)))return;
   try{
     const r=await fetch('/api/links/'+uid,{method:'DELETE'});
     if(!r.ok)throw new Error();
-    toast('Deleted');await loadLinks();await loadStats();
+    toast(kiText('اینباند حذف شد','Deleted'));await loadLinks();await loadStats();
   }catch(e){toast('Error deleting',true)}
 }
 
@@ -6953,12 +7045,15 @@ async function loadStats(){
   }catch(e){if(request===krRequest)krMessage(krText('به‌روزرسانی آمار انجام نشد','Stats unavailable'))}
 }
 
+let kiLoadId=0;
 async function loadLinks(){
+  const ticket=++kiLoadId;
   try{
-    const r=await fetch('/api/links');
+    const r=await fetch('/api/links',{cache:'no-store'});
     if(r.status===401){showLogin();return}
     if(!r.ok)throw new Error();
     const d=await r.json();
+    if(ticket!==kiLoadId)return;
     allLinks=d.links||[];filterLinks();
   }catch(e){}
 }
