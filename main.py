@@ -1,4 +1,4 @@
-# GitHub repository URL preserved per configuration: https://github.com/karasu-sh-op/mmd_PANEL/tree/main
+# GitHub repository URL preserved per configuration: https://github.com/bahrambahrambahram1234-jpg/mmmddd/tree/main
 import asyncio
 import json
 import os
@@ -59,7 +59,7 @@ app = FastAPI(title="エムエムディー Panel", docs_url=None, redoc_url=None
 PANEL_VERSION = "1.1.0"
 
 # GitHub repo checked for update notifications
-GITHUB_REPO = "karasu-sh-op/mmd_PANEL"
+GITHUB_REPO = "bahrambahrambahram1234-jpg/mmmddd"
 
 async def check_github_latest(force: bool = False) -> dict:
     """Fetches the latest release tag from GitHub, caches in SQLite.
@@ -4222,7 +4222,8 @@ html.idle-check{background:#08080b}
 html.idle-check body,html.login-scene .mo,html.login-scene .toast{visibility:hidden!important}
 </style>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>エムエムディー Panel</title>
+<title>カラス</title>
+<link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgLTEyIDE0NCAxNDQiIHdpZHRoPSIxNDQiIGhlaWdodD0iMTQ0Ij48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImtyLWVkZ2UiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4MT0iMzgiIHkxPSIxNyIgeDI9Ijc5IiB5Mj0iMTAyIj48c3RvcCBzdG9wLWNvbG9yPSIjNjRlZmJjIi8+PHN0b3Agb2Zmc2V0PSIuNDMiIHN0b3AtY29sb3I9IiNjYWY4ZWYiLz48c3RvcCBvZmZzZXQ9Ii43NSIgc3RvcC1jb2xvcj0iI2JjOWJmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzk5NTJlZCIvPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSJrci1pbmsiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4MT0iNDIiIHkxPSIxMCIgeDI9IjY3IiB5Mj0iMTA0Ij48c3RvcCBzdG9wLWNvbG9yPSIjMTk0ODNmIi8+PHN0b3Agb2Zmc2V0PSIuMzMiIHN0b3AtY29sb3I9IiMxMDFiMjIiLz48c3RvcCBvZmZzZXQ9Ii41OSIgc3RvcC1jb2xvcj0iIzBiMGIxMyIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzI4MTY0MSIvPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSJrci1xdWlsbCIgeDE9IjAiIHkxPSIxIiB4Mj0iLjgiIHkyPSIuMiI+PHN0b3Agc3RvcC1jb2xvcj0iI2FmNzRmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzkyNzFlZCIgc3RvcC1vcGFjaXR5PSIwIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHBhdGggZmlsbD0idXJsKCNrci1pbmspIiBzdHJva2U9InVybCgja3ItZWRnZSkiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZD0iTTcgODBDMjAgNjMgMjAgMzkgMzMgMjRDNDkgNSA3NiA0IDk0IDMwQzExNyAzNSAxMzIgNDQgMTM4IDYxUTEyNiA1NSAxMDUgNTdMODggNjBRNzkgNjkgODEgODVMNzQgODBRNzEgOTggNTQgMTEyTDU3IDk0TDM0IDEwNUw0NCA4NEwxNyA5NUwyOSA3MVoiLz48cGF0aCBmaWxsPSIjNmJlZWMzIiBkPSJNMjIgNThRMzYgNSA3MiAxN0M0OCAxNSAzNyAzOCAyMiA1OFoiLz48cGF0aCBmaWxsPSIjNWZiZGFkIiBvcGFjaXR5PSIuNTgiIGQ9Ik0zMCA1OVE0NSAyMyA2NyAyMlE0OCAyOCAzMCA1OVoiLz48cGF0aCBmaWxsPSJ1cmwoI2tyLXF1aWxsKSIgZD0iTTE5IDkwTDY0IDQyUTUyIDcyIDE5IDkwTTM3IDEwMEw3NCA1M1E2NSA4MyAzNyAxMDBNNTYgMTA4TDc2IDY3UTcyIDk1IDU2IDEwOCIvPjxwYXRoIGZpbGw9IiMwYTBjMTIiIGQ9Ik00OSA0MlE3MyAyNiA5NCAzMEw4NiA1Mkw1NCA1NEw2NCA0M1oiLz48cGF0aCBmaWxsPSJ1cmwoI2tyLWVkZ2UpIiBkPSJNOTIgMzJRMTE5IDM3IDEzNCA1NlExMTEgNDQgODQgNDdaIi8+PHBhdGggZmlsbD0iIzM1NTQ1OSIgZD0iTTg4IDQ0TDk4IDM2TDEwNCAzOEw5NiAzOVoiLz48cGF0aCBmaWxsPSIjYWNhNGNjIiBkPSJNODQgNTFRMTA4IDQ4IDEyOSA1NFExMDkgNTIgODggNThaIi8+PHBhdGggZmlsbD0iIzY4ZmFjMSIgZD0iTTYxIDM2UTcyIDM2IDgyIDQxUTY5IDUxIDYxIDM2WiIvPjxjaXJjbGUgY3g9IjcyIiBjeT0iNDAiIHI9IjMiIGZpbGw9IiMwOTEzMTUiLz48Y2lyY2xlIGN4PSI3My40IiBjeT0iMzkuNCIgcj0iMS4xNSIgZmlsbD0id2hpdGUiLz48L3N2Zz4=">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@300;400;500;600;700&family=Vazirmatn:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <style>
