@@ -1246,6 +1246,9 @@ async def startup():
 
 @app.on_event("shutdown")
 async def shutdown():
+    if _ki_job and not _ki_job.done():
+        _ki_job.cancel()
+        await asyncio.gather(_ki_job, return_exceptions=True)
     if _kr_sampler:
         _kr_sampler.cancel()
         await asyncio.gather(_kr_sampler, return_exceptions=True)
@@ -2570,7 +2573,7 @@ async def create_link(request: Request, _=Depends(require_auth)):
         "variants": variants,
         "port": port,
     }
-    asyncio.create_task(push_user_to_all_nodes(user_data_for_nodes))
+    asyncio.create_task(_ki_write(uid, push_user_to_all_nodes, user_data_for_nodes))
     
     return {
         "uuid": uid, "label": label, "limit_bytes": limit_bytes, "used_bytes": 0,
@@ -2659,18 +2662,8 @@ async def toggle_link(uid: str, request: Request, _=Depends(require_auth)):
     # ⭐ sync کردن تغییرات کاربر با نودها
     async with LINKS_LOCK:
         if uid in LINKS:
-            user_data = {
-                "uuid": uid,
-                "label": LINKS[uid]["label"],
-                "limit_bytes": LINKS[uid]["limit_bytes"],
-                "used_bytes": LINKS[uid]["used_bytes"],
-                "expires_at": LINKS[uid].get("expires_at"),
-                "max_connections": LINKS[uid].get("max_connections", 0),
-                "variants": LINKS[uid]["variants"],
-                "port": LINKS[uid].get("port", DEFAULT_PORT),
-                "active": LINKS[uid]["active"],
-            }
-            asyncio.create_task(sync_user_to_all_nodes(user_data))
+            user_data = _ki_payload(uid, LINKS[uid])
+            asyncio.create_task(_ki_write(uid, sync_user_to_all_nodes, user_data))
     
     return {"ok": True}
 
@@ -2694,7 +2687,7 @@ async def delete_link(uid: str, _=Depends(require_auth)):
         conn.close()
     
     # ⭐ حذف کاربر از همه نودها
-    asyncio.create_task(delete_user_from_all_nodes(uid))
+    asyncio.create_task(_ki_write(uid, delete_user_from_all_nodes, uid))
     
     return {"ok": True}
 
@@ -5241,6 +5234,18 @@ body.light-mode #page-inbounds{--ki-copy:#007754;--ki-sub:#7235bd;--ki-qr:#0066a
  .ki-switch .toggle::before{content:'';position:absolute;inset:-12px 0}
 }
 @media(max-width:510px){#page-inbounds .search-wrap{flex-basis:100%}#page-inbounds .filter-chips{width:100%}#page-inbounds .chip{flex:1}}
+/* Karasu 06: keep the page pattern visible between the cards. */
+#page-inbounds :is(.kr-list-shell,#dcards){background:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:0;padding:0}
+.ki-top-actions{display:flex;gap:9px;align-items:stretch}
+.ki-top-actions .btn{justify-content:center;white-space:nowrap}
+#ki-refresh{color:var(--ki-copy);background:#19d6a014;box-shadow:inset 0 0 0 1px #11c99359}
+#ki-refresh:hover:not(:disabled){background:#19d6a02b;transform:translateY(-1px)}
+#ki-refresh:disabled{opacity:.75;cursor:progress}
+@keyframes ki-rotate{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:no-preference){#ki-refresh:disabled svg{animation:ki-rotate 1.2s linear infinite}}
+#ki-sync-status{font-size:13px;line-height:1.9;color:var(--ki-copy);margin:-4px 0 14px;overflow-wrap:anywhere}
+#ki-sync-status:empty{display:none}#ki-sync-status.warn{color:var(--ki-edit)}
+@media(max-width:510px){.ki-top-actions{width:100%}.ki-top-actions .btn{flex:1;padding:10px 6px;font-size:13px}}
 </style>
 </head>
 <body>
@@ -5450,8 +5455,15 @@ body.light-mode #page-inbounds{--ki-copy:#007754;--ki-sub:#7235bd;--ki-qr:#0066a
         <div>
           <div class="page-title"><span data-en="Inbounds" data-fa="اینباندها">Inbounds</span><span id="ki-count">0</span></div>
         </div>
-        <button class="btn btn-gold" onclick="showAddMo()" data-en="+ Add" data-fa="+ افزودن">+ Add</button>
+        <div class="ki-top-actions">
+          <button type="button" id="ki-refresh" class="btn" onclick="kiRefresh(true)" aria-controls="ki-sync-status" aria-busy="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter" aria-hidden="true"><path d="M21 4v6h-6M3 20v-6h6M21 10l-6-6H8L3 9m0 5 6 6h7l5-5"/></svg>
+            <span data-fa="به‌روزرسانی" data-en="Refresh">Refresh</span>
+          </button>
+          <button class="btn btn-gold" onclick="showAddMo()" data-en="+ Add" data-fa="+ افزودن">+ Add</button>
+        </div>
       </div>
+      <div id="ki-sync-status" role="status" aria-live="polite" aria-atomic="true"></div>
       <div class="tb">
         <div class="search-wrap">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -5463,7 +5475,7 @@ body.light-mode #page-inbounds{--ki-copy:#007754;--ki-sub:#7235bd;--ki-qr:#0066a
           <button class="chip" data-filter="off" onclick="setFilter('off',this)" data-en="Off" data-fa="غیرفعال">Off</button>
         </div>
       </div>
-            <div class="card kr-list-shell" style="padding:0;overflow:hidden;background:transparent;border:none;box-shadow:none">
+      <div class="kr-list-shell">
         <div class="d-cards" id="dcards"></div>
         <div class="empty" id="lempty" style="display:none" data-en="No inbounds found" data-fa="هیچ اینباندی یافت نشد">No inbounds found</div>
       </div>
@@ -6299,6 +6311,7 @@ document.querySelectorAll('.nav-item[data-page]').forEach(el=>{
 });
 
 function switchPage(id){
+  if(id==='inbounds'&&!kiWatching)kiRefresh();
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   const target=$m('page-'+id);
   if(target)target.classList.add('active');
@@ -6389,6 +6402,59 @@ function processAlertsAndCharts(){
 function kiIcon(key){
   const d={usage:'M2 13h5l4-10 4 17 3-7h4',ips:'M12 2l8 4.8v9.5L12 22l-8-5.7V6.8z M8 12l3 3 5-6',clock:'M12 3a9 9 0 1 0 .01 0M12 7v6l4 2',copy:'M8 8h13v13H8zM16 5V3H3v13h2',sub:'M9 15l6-6M13 5l1-1a4.4 4.4 0 1 1 6 6l-3 3a4.4 4.4 0 0 1-6 .2M11 19l-1 1a4.4 4.4 0 1 1-6-6l3-3a4.4 4.4 0 0 1 6-.2',edit:'M4 16L17 3l4 4-13 13H4zM14 6l4 4M14 20h7',qr:'M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM14 14h3v3h4M14 20h1M21 21h-2M21 13v1',more:'M5 12h.4M12 12h.4M19 12h.4',del:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7'}[key];
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${key==='more'?3:1.75}" stroke-linecap="square" stroke-linejoin="miter"><path d="${d}"/></svg>`;
+}
+let kiWatching=false,kiTicket=0,kiPoll,kiHide;
+function kiBusy(on){
+  const b=$m('ki-refresh');b.disabled=on;b.setAttribute('aria-busy',String(on));
+}
+function kiNote(fa,en,warn=false){
+  const e=$m('ki-sync-status');e.dataset.fa=fa;e.dataset.en=en;
+  e.textContent=kiText(fa,en);e.classList.toggle('warn',warn);
+}
+async function kiRefresh(start=false){
+  if(start&&kiWatching)return;
+  const ticket=++kiTicket;clearTimeout(kiPoll);
+  if(start){
+    clearTimeout(kiHide);kiWatching=true;kiBusy(true);
+    kiNote('در حال بررسی نودها…','Checking nodes…');
+  }
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+  try{
+    const r=await fetch('/api/inbounds/refresh',{method:start?'POST':'GET',cache:'no-store',signal:controller.signal,headers:{'X-Karasu-Action':'refresh'}});
+    if(ticket!==kiTicket)return;
+    if(r.status===401){kiWatching=false;showLogin();return}
+    if(!r.ok)throw Error();
+    const d=await r.json();
+    if(ticket!==kiTicket)return;
+    if(d.status==='running'){
+      clearTimeout(kiHide);
+      kiWatching=true;kiBusy(true);
+      const n=d.synced+d.failed+d.skipped;
+      if(d.total)kiNote(`همگام‌سازی با نودها: ${n} از ${d.total}`,`Syncing with nodes: ${n} of ${d.total}`);
+      else kiNote('در حال بررسی نودها…','Checking nodes…');
+      kiPoll=setTimeout(()=>kiRefresh(),1200);return;
+    }
+    if(!kiWatching)return;
+    if(d.status!=='done')throw Error();
+    kiWatching=false;
+    if(!d.users)kiNote('اینباندی برای به‌روزرسانی وجود ندارد.','No inbounds to update.',true);
+    else if(!d.nodes)kiNote('ابتدا یک نود فعال اضافه کنید.','Add an enabled node first.',true);
+    else if(d.failed||d.skipped){
+      const slots=d.failed_slots.join(', ');
+      const fa=`${d.synced} از ${d.total} ارسال موفق بود.`+
+        (d.skipped?` ${d.skipped} مورد به‌دلیل حذف اینباند رد شد.`:'')+
+        (d.failed?` اتصال نود ${slots} را بررسی کنید و دوباره بزنید.`:'');
+      const en=`${d.synced} of ${d.total} synced.`+
+        (d.skipped?` ${d.skipped} skipped after deletion.`:'')+
+        (d.failed?` Check node(s) ${slots} and retry.`:'');
+      kiNote(fa,en,true);
+    }else kiNote(`${d.users} اینباند با ${d.nodes} نود همگام شد. با تازه‌سازی ساب، کانفیگ‌ها دریافت می‌شوند.`,`${d.users} inbounds synced with ${d.nodes} nodes. Refresh subscriptions to receive the configs.`);
+    loadLinks();clearTimeout(kiHide);kiHide=setTimeout(()=>kiNote('',''),d.failed?30000:10000);
+  }catch(e){
+    if(ticket!==kiTicket)return;
+    if(kiWatching)kiNote('نتیجه دریافت نشد. اتصال را بررسی کنید و دوباره بزنید.','Could not confirm the result. Check the connection and retry.',true);
+    kiWatching=false;
+  }finally{clearTimeout(timer);if(ticket===kiTicket)kiBusy(kiWatching)}
 }
 function kiText(fa,en){return lang==='fa'?fa:en}
 function kiExpires(value){
@@ -7636,6 +7702,111 @@ async def panel_page(request: Request):
 # ═══════════════════════════════════════════════════════════════════════
 # 🌐 NODE API — مدیریت نودها (روی مستر)
 # ═══════════════════════════════════════════════════════════════════════
+
+# Karasu 06: manual backfill. Subscriptions already read live node configs by UUID.
+from copy import deepcopy
+from weakref import WeakValueDictionary
+
+_ki_writes = WeakValueDictionary()
+_ki_job = None
+_ki_state = {'status': 'idle'}
+
+
+def _ki_lock(uid):
+    # Serialize outbound edits/deletes and backfill for this UUID only.
+    return _ki_writes.setdefault(uid, asyncio.Lock())
+
+
+async def _ki_write(uid, fn, value):
+    async with _ki_lock(uid):
+        return await fn(value)
+
+
+def _ki_payload(uid, link):
+    return {
+        'uuid': uid, 'label': link['label'], 'active': link['active'],
+        'limit_bytes': link['limit_bytes'], 'used_bytes': link['used_bytes'],
+        'expires_at': link.get('expires_at'), 'max_connections': link.get('max_connections', 0),
+        'variants': deepcopy(link['variants']), 'port': link.get('port', DEFAULT_PORT),
+    }
+
+
+def _ki_same_node(node):
+    current = get_node_by_slot(node['slot'])
+    return (current and current.get('enabled', True) and current.get('address') == node['address']
+            and current.get('id') == node.get('id'))
+
+
+async def _ki_refresh(state):
+    capacity = asyncio.Semaphore(4)
+
+    async def worker(node, ids):
+        slot = node['slot']
+        remaining = len(ids)
+        def fail(count):
+            state['failed'] += count
+            if slot not in state['failed_slots']:
+                state['failed_slots'].append(slot)
+        try:
+            async with capacity:
+                if not _ki_same_node(node) or not (await asyncio.wait_for(test_node_connection(slot), 22)).get('ok'):
+                    fail(remaining)
+                    return
+            for uid in ids:
+                async with _ki_lock(uid), capacity:
+                    async with LINKS_LOCK:
+                        link = LINKS.get(uid)
+                        if link is None:
+                            state['skipped'] += 1
+                            remaining -= 1
+                            continue
+                        data = _ki_payload(uid, link)
+                    if not _ki_same_node(node):
+                        fail(remaining)
+                        return
+                    try:
+                        ok = (await asyncio.wait_for(push_user_to_node(slot, data), 22)).get('ok')
+                    except Exception:
+                        ok = False
+                    if ok:
+                        state['synced'] += 1
+                    else:
+                        fail(1)
+                    remaining -= 1
+        except Exception:
+            fail(remaining)
+
+    try:
+        async with LINKS_LOCK:
+            ids = tuple(LINKS)
+        nodes = [n for n in get_all_nodes() if (n.get('address') or '').strip() and n.get('enabled', True)]
+        state.update(users=len(ids), nodes=len(nodes), total=len(ids)*len(nodes))
+        if ids and nodes:
+            await asyncio.gather(*(worker(n, ids) for n in nodes))
+        state['status'] = 'done'
+    except asyncio.CancelledError:
+        state['status'] = 'error'
+        raise
+    except Exception:
+        state['status'] = 'error'
+
+
+@app.get('/api/inbounds/refresh')
+async def ki_refresh_status(_=Depends(require_auth)):
+    return JSONResponse(_ki_state, headers={'Cache-Control': 'no-store'})
+
+
+@app.post('/api/inbounds/refresh')
+async def ki_start_refresh(request: Request, _=Depends(require_auth)):
+    global _ki_job, _ki_state
+    if request.headers.get('x-karasu-action') != 'refresh':
+        raise HTTPException(status_code=403, detail='Invalid action')
+    if _ki_job is None or _ki_job.done():
+        _ki_state = dict(status='running', users=0, nodes=0, total=0, synced=0,
+                         failed=0, skipped=0, failed_slots=[])
+        _ki_job = asyncio.create_task(_ki_refresh(_ki_state))
+    return JSONResponse(_ki_state, status_code=202, headers={'Cache-Control': 'no-store'})
+
 
 @app.get("/api/nodes")
 async def api_list_nodes(_=Depends(require_auth)):
