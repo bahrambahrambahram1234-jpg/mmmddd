@@ -1,10 +1,10 @@
 # xhttp_transport.py
 # ══════════════════════════════════════════════════════════════════════════════
 # ترابرد XHTTP برای Luffy Panel — دو مد: packet-up / stream-up
-# از همون سیستم quota/connections/max_connections خودِ main.py استفاده می‌کنه
-# (بدون هیچ محدودیت جداگانه‌ی IP — طبق درخواست، فقط max_connections سنجیده می‌شه).
-# ══════════════════════════════════════════════════════════════════════════════
+# IP seats are shared across both XHTTP modes and WebSocket.
 
+import ip_slots
+from starlette.background import BackgroundTask
 import asyncio
 import secrets
 import socket
@@ -31,8 +31,8 @@ from main import (
     response_prefix_for_protocol,
     DEFAULT_PROTOCOL,
     check_and_add_usage,
-    count_connections_for_link,
-    get_request_ip,
+    ip_seats,
+    ip_account_limit,
     save_db,
     _log_connection_event,
     _fmt_bytes,
@@ -64,62 +64,82 @@ async def _check_link_active(uid: str) -> dict:
     """چک می‌کنه لینک فعال/منقضی‌نشده باشه و برمی‌گردونه، وگرنه 403."""
     async with LINKS_LOCK:
         link = LINKS.get(uid)
-        if link is None or not link.get("active"):
+        if link is None or ip_account_limit(uid) is None:
             raise HTTPException(status_code=403, detail="not authorized")
         return dict(link)
 
 
+def _matching_session(sid, uid, auth, mode, ip):
+    current = xhttp_sessions.get(sid)
+    if current is not None:
+        if (current['uuid'], current['auth'], current['mode'], current['ip']) != (uid, auth, mode, ip):
+            raise HTTPException(403, 'Inconsistent XHTTP stream')
+        current['last_seen'] = time.time()
+    return current
+
+
 async def _get_or_create_session(uid: str, auth: str, mode: str, session_id: str, ip: str) -> dict:
+    ip = ip_slots.ip_text(ip)
     async with XHTTP_LOCK:
-        sess = xhttp_sessions.get(session_id)
-        if sess is not None:
-            sess["last_seen"] = time.time()
-            return sess
-
-        link = await _check_link_active(uid)
-        variant = link.get("variants", {}).get(auth)
-        if not variant or not variant.get("enabled") or variant.get("transport") != f"xhttp-{mode}":
-            raise HTTPException(status_code=403, detail="not authorized")
-        max_conn = link.get("max_connections", 0)
-        if max_conn > 0 and await count_connections_for_link(uid) >= max_conn:
-            raise HTTPException(status_code=403, detail="max connections reached")
-
-        conn_id = secrets.token_urlsafe(8)
-        async with connections_lock:
-            connections[conn_id] = {
-                "uuid": uid, "ip": ip,
-                "connected_at": datetime.now(timezone.utc).isoformat(),
-                "bytes": 0,
-                "transport": f"xhttp-{mode}",
+        current = _matching_session(session_id, uid, auth, mode, ip)
+        if current is not None:
+            return current
+    link = await _check_link_active(uid)
+    variant = link.get('variants', {}).get(auth)
+    if not variant or not variant.get('enabled') or variant.get('transport') != f'xhttp-{mode}':
+        raise HTTPException(403, 'not authorized')
+    conn_id = secrets.token_urlsafe(12)
+    # Do not wait for the master under the global stream lock.
+    leave = await ip_seats.join(uid, ip, lambda: _teardown(session_id, conn_id))
+    registered = False
+    try:
+        async with XHTTP_LOCK:
+            current = _matching_session(session_id, uid, auth, mode, ip)
+            if current is not None:
+                return current
+            sess = {
+                'uuid':uid, 'auth':auth, 'mode':mode, 'conn_id':conn_id, 'ip':ip,
+                'writer':None, 'tcp_open':False, 'leave_ip':leave,
+                'down_q':asyncio.Queue(maxsize=DOWNLINK_QUEUE_MAX),
+                'seq_buf':{}, 'next_seq':0, 'last_seen':time.time(), 'closed':False,
+                'resp_prefix':response_prefix_for_protocol(auth),
             }
-            connection_sockets.pop(conn_id, None)
-            link_ip_map[uid].add(ip)
-
-        await _log_connection_event("connect", link.get("label", uid), uid, ip)
-
-        sess = {
-            "uuid": uid, "auth": auth, "mode": mode, "conn_id": conn_id, "ip": ip,
-            "writer": None, "tcp_open": False,
-            "down_q": asyncio.Queue(maxsize=DOWNLINK_QUEUE_MAX),
-            "seq_buf": {}, "next_seq": 0,
-            "last_seen": time.time(), "closed": False,
-            "resp_prefix": response_prefix_for_protocol(auth),
-        }
-        xhttp_sessions[session_id] = sess
+            async with connections_lock:
+                connections[conn_id] = {
+                    'uuid':uid, 'ip':ip, 'connected_at':datetime.now(timezone.utc).isoformat(),
+                    'bytes':0, 'transport':f'xhttp-{mode}', 'last_seen':time.time(),
+                }
+                link_ip_map[uid].add(ip)
+                xhttp_sessions[session_id] = sess
+                registered = True
+        await _log_connection_event('connect', link.get('label',uid), uid, ip)
         return sess
+    except BaseException:
+        if registered:
+            await _teardown(session_id, conn_id)
+        raise
+    finally:
+        if not registered:
+            leave()
 
 
-async def _teardown(session_id: str):
+async def _teardown(session_id: str, expected=None):
     async with XHTTP_LOCK:
+        if expected is not None and xhttp_sessions.get(session_id,{}).get('conn_id') != expected:
+            return
         sess = xhttp_sessions.pop(session_id, None)
     if not sess or sess.get("closed"):
         return
     sess["closed"] = True
+    sess['leave_ip']()
+    pump = sess.get('downlink_task')
+    if pump and pump is not asyncio.current_task() and not pump.done():
+        pump.cancel()
     writer = sess.get("writer")
     if writer:
         try:
             writer.close()
-            await writer.wait_closed()
+            await asyncio.wait_for(writer.wait_closed(), 2)
         except Exception:
             pass
     conn_id = sess.get("conn_id")
@@ -159,10 +179,10 @@ async def _reaper():
         await asyncio.sleep(REAPER_INTERVAL)
         now = time.time()
         async with XHTTP_LOCK:
-            stale = [sid for sid, s in xhttp_sessions.items()
+            stale = [(sid,s["conn_id"]) for sid, s in xhttp_sessions.items()
                      if now - s["last_seen"] > SESSION_IDLE_TIMEOUT and not s.get("tcp_open")]
-        for sid in stale:
-            await _teardown(sid)
+        for sid, expected in stale:
+            await _teardown(sid, expected)
 
 
 _reaper_started = False
@@ -185,9 +205,10 @@ def _record_traffic(size: int, conn_id: str, *, download: bool = False):
     c = connections.get(conn_id)
     if c:
         c["bytes"] += size
+        c["last_seen"] = time.time()
 
 
-async def _pump_tcp_to_queue(session_id: str, uid: str, reader: asyncio.StreamReader, down_q: asyncio.Queue, resp_prefix: bytes = b"\x00\x00"):
+async def _pump_tcp_to_queue(session_id: str, expected: str, uid: str, reader: asyncio.StreamReader, down_q: asyncio.Queue, resp_prefix: bytes = b"\x00\x00"):
     first = True
     try:
         while True:
@@ -206,7 +227,7 @@ async def _pump_tcp_to_queue(session_id: str, uid: str, reader: asyncio.StreamRe
     except (asyncio.CancelledError, Exception):
         pass
     finally:
-        await _teardown(session_id)
+        await _teardown(session_id, expected)
         asyncio.create_task(save_db())
 
 
@@ -216,15 +237,21 @@ async def _open_tcp_for_session(session_id: str, uid: str, sess: dict, first_chu
     reader, writer = await asyncio.wait_for(
         asyncio.open_connection(address, port), timeout=TCP_CONNECT_TIMEOUT
     )
+    if sess.get('closed'):
+        writer.close()
+        raise HTTPException(403, 'IP seat closed')
     _tune_socket(writer)
+    sess['writer'] = writer
     if payload:
         writer.write(payload)
         await writer.drain()
     logger.info(f"connect XHTTP[{sess['mode']}] [{session_id[:8]}] -> {address}:{port}")
-    sess["writer"] = writer
+    if sess.get('closed'):
+        writer.close()
+        raise HTTPException(403, 'IP seat closed')
     sess["tcp_open"] = True
     sess["downlink_task"] = asyncio.create_task(
-        _pump_tcp_to_queue(session_id, uid, reader, sess["down_q"], resp_prefix=sess.get("resp_prefix", b"\x00\x00"))
+        _pump_tcp_to_queue(session_id, sess["conn_id"], uid, reader, sess["down_q"], resp_prefix=sess.get("resp_prefix", b"\x00\x00"))
     )
 
 
@@ -254,11 +281,12 @@ async def xhttp_downlink(auth: str, mode: str, uuid: str, session_id: str, reque
         raise HTTPException(status_code=404, detail="unknown auth")
     if mode not in ("packet-up", "stream-up"):
         raise HTTPException(status_code=404, detail="unknown mode")
-    ip = get_request_ip(request)
+    ip = ip_slots.peer_ip(request)
     sess = await _get_or_create_session(uuid, auth, mode, session_id, ip)
     if sess.get("closed"):
         raise HTTPException(status_code=404, detail="session closed")
-    return StreamingResponse(_downstream_gen(sess), headers=_XHTTP_HEADERS, media_type=_XHTTP_HEADERS["content-type"])
+    return StreamingResponse(_downstream_gen(sess), headers=_XHTTP_HEADERS,
+                             background=BackgroundTask(_teardown, session_id, sess['conn_id']), media_type=_XHTTP_HEADERS["content-type"])
 
 
 # ══════════════════════════ PACKET-UP (آپلینک با seq) ══════════════════════════
@@ -267,18 +295,20 @@ async def packet_up_upload(auth: str, uuid: str, session_id: str, seq: int, requ
     ensure_reaper()
     if auth not in ("vless", "trojan"):
         raise HTTPException(status_code=404, detail="unknown auth")
-    ip = get_request_ip(request)
+    ip = ip_slots.peer_ip(request)
     sess = await _get_or_create_session(uuid, auth, "packet-up", session_id, ip)
     if sess.get("closed"):
         raise HTTPException(status_code=404, detail="session closed")
 
     sess["last_seen"] = time.time()
     body = await request.body()
+    if sess['closed']:
+        raise HTTPException(403, 'IP seat closed')
     if not body:
         return {"ok": True}
 
     if not await check_and_add_usage(uuid, len(body)):
-        await _teardown(session_id)
+        await _teardown(session_id, sess["conn_id"])
         raise HTTPException(status_code=403, detail="quota exceeded")
     _record_traffic(len(body), sess["conn_id"])
 
@@ -311,7 +341,7 @@ async def packet_up_upload(auth: str, uuid: str, session_id: str, seq: int, requ
         await sess["writer"].drain()
     except Exception as exc:
         error_logs.append({"error": str(exc), "time": datetime.now(timezone.utc).isoformat()})
-        await _teardown(session_id)
+        await _teardown(session_id, sess["conn_id"])
         raise HTTPException(status_code=502, detail="write failed")
 
     return {"ok": True}
@@ -323,7 +353,7 @@ async def stream_up_upload(auth: str, uuid: str, session_id: str, request: Reque
     ensure_reaper()
     if auth not in ("vless", "trojan"):
         raise HTTPException(status_code=404, detail="unknown auth")
-    ip = get_request_ip(request)
+    ip = ip_slots.peer_ip(request)
     sess = await _get_or_create_session(uuid, auth, "stream-up", session_id, ip)
     if sess.get("closed"):
         raise HTTPException(status_code=404, detail="session closed")
@@ -331,6 +361,8 @@ async def stream_up_upload(auth: str, uuid: str, session_id: str, request: Reque
     writer = sess["writer"]
     try:
         async for chunk in request.stream():
+            if sess['closed']:
+                raise HTTPException(403, 'IP seat closed')
             if not chunk:
                 continue
             sess["last_seen"] = time.time()
@@ -348,11 +380,11 @@ async def stream_up_upload(auth: str, uuid: str, session_id: str, request: Reque
             if writer.transport.get_write_buffer_size() > 2 * 1024 * 1024:
                 await writer.drain()
     except HTTPException:
-        await _teardown(session_id)
+        await _teardown(session_id, sess["conn_id"])
         raise
     except Exception as exc:
         error_logs.append({"error": str(exc), "time": datetime.now(timezone.utc).isoformat()})
-        await _teardown(session_id)
+        await _teardown(session_id, sess["conn_id"])
         raise HTTPException(status_code=502, detail="stream error")
 
     return {"ok": True}
