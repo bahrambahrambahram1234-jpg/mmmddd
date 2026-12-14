@@ -2866,6 +2866,20 @@ async def api_clear_notifications(_=Depends(require_auth)):
         conn.close()
     return {"ok": True}
 
+@app.get("/api/security/events")
+async def security_events(_=Depends(require_auth)):
+    """Snapshot of the existing bounded application log for the admin page."""
+    events = list(log_queue)
+    for key in ("telegram_token", "railway_token", "my_api_token", "master_token"):
+        value = CONFIG.get(key)
+        if value:
+            events = [line.replace(str(value), "[hidden]") for line in events]
+    return JSONResponse({
+        "events": events,
+        "bot_running": bool(bot_polling_task is not None and not bot_polling_task.done()),
+    }, headers={"Cache-Control": "no-store"})
+
+
 @app.websocket("/ws/live-logs")
 async def ws_live_logs(websocket: WebSocket, token: str | None = None):
     await websocket.accept()
@@ -5695,6 +5709,88 @@ body.light-mode #page-nodes{--kn-base:white;--kn-edge:#dcd6eb;--kn-main:#211c36;
 #nodes-badge{direction:ltr;top:1px;right:50%;transform:translateX(50%);padding:0 4px;line-height:14px;height:14px;font-size:9px;pointer-events:none}
 @media(max-width:760px){#nodes-badge{right:6%;transform:none}}
 </style>
+<style>
+#dashboard-page .main.ks-open>div:first-child{display:none!important}
+#page-security{--paper:#13131d;--edge:#30303f;--dim:#b2b0c8;--fg:#f5f4ff;--vio:#c8a4ff;--aqua:#71eac7;--well:#0c0d16;--accent:#242034;--textaccent:#dbc5ff;color:var(--fg);font:14px/1.72 Inter,Vazirmatn,Tahoma,'Noto Sans Arabic',sans-serif}
+body.light-mode #page-security{--paper:#fff;--edge:#dad6e7;--dim:#666077;--fg:#252039;--well:#f7f6fc;--accent:#f0eafc;--textaccent:#653a92}
+#page-security .ks-head,#page-security .ks-flex,#page-security .ks-row,#page-security .ks-btn,#page-security .ks-icon,#page-security .ks-field,#page-security .ks-tools,#page-security .ks-pill{display:flex;align-items:center;gap:9px;min-width:0}
+#page-security .ks-head,#page-security .ks-row{justify-content:space-between}
+#page-security .ks-head{margin-bottom:18px}
+#page-security h2{font-size:23px;line-height:1.55}
+#page-security h3{font-size:16px}
+#page-security .ks-brand{font:700 18px 'Noto Sans CJK JP',Meiryo,sans-serif;letter-spacing:2px}
+#ks-logo{width:46px}
+#page-security .ks-layout{display:grid;grid-template-columns:minmax(275px,30%) minmax(0,1fr);gap:16px;align-items:stretch}
+#page-security .ks-stack{display:grid;gap:14px;min-width:0}
+#page-security .ks-card{min-width:0;border:1px solid var(--edge);border-radius:19px;background:var(--paper);padding:17px 21px}
+#page-security .ks-side{background:radial-gradient(ellipse at 50% 16%,#7451b629,transparent 55%),var(--paper);text-align:center;position:relative;overflow:hidden;padding:0 18px 16px}
+#page-security .ks-hero{position:relative;display:grid;place-items:center;height:204px;margin:0 -18px 3px;background:radial-gradient(ellipse,#3b6a773d,transparent 69%),linear-gradient(120deg,#121725,#191628 70%);overflow:hidden}
+#page-security .ks-hero>svg{width:100%;height:202px}
+#page-security .ks-hero img{position:absolute;width:85px;top:50%;left:50%;transform:translate(-50%,-55%);filter:drop-shadow(0 4px 10px #56ffc642)}
+#page-security .ks-hero:after{content:'';position:absolute;bottom:0;left:0;right:0;height:22px;background:linear-gradient(transparent,var(--paper))}
+#page-security .ks-caption{font-size:12px;color:var(--dim)}
+#page-security .ks-side h3{font-size:19px;margin-bottom:11px}
+#page-security .ks-line{padding:12px 0;border-top:1px solid var(--edge);font-size:13px;text-align:start}
+#page-security .ks-line svg{color:#ad91e9;flex:none}
+#page-security .ks-pill{justify-content:center;font-size:12px;font-weight:600;border-radius:18px;padding:3px 11px;color:var(--textaccent);background:var(--accent);white-space:nowrap}
+#page-security .ks-pill.ok{color:#7ef1cd;background:#10332b}
+#page-security .ks-pill.ok:before{content:'';width:6px;height:6px;border-radius:50%;background:var(--aqua);box-shadow:0 0 7px #72edc576}
+#page-security .ks-icon{justify-content:center;background:#302547;color:#d1b3ff;border-radius:12px;width:35px;height:35px}
+#page-security .ks-blue{background:#142f48;color:#79cbff}
+#page-security .ks-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 13px;margin:12px 0}
+#page-security .ks-control{min-width:0}
+#page-security .ks-control label{font-size:12px;color:var(--dim);font-weight:600;display:block;margin-bottom:4px}
+#page-security .ks-control:first-child{grid-column:1/-1}
+#page-security .ks-field{border:1px solid var(--edge);border-radius:10px;background:var(--well);overflow:hidden;direction:ltr}
+#page-security .ks-field:focus-within{border-color:#a987ea;box-shadow:0 0 0 2px #a987ea1c}
+#page-security input,#page-security select,#page-security button{font-family:inherit;color:inherit;font-size:13px;min-width:0}
+#page-security .ks-field input{padding:8px 11px;height:39px;border:none;outline:none;background:transparent;flex:1;width:100%;font:14px Arial}
+#page-security .ks-field input::placeholder{color:var(--dim);font:12px Vazirmatn,Tahoma,'Noto Sans Arabic',sans-serif}
+#page-security button{cursor:pointer}
+#page-security .ks-eye{display:grid;place-items:center;background:transparent;border:none;height:38px;width:39px;color:var(--dim);flex:none}
+#page-security .ks-eye[aria-pressed=true]{color:#bd92ff}
+#page-security .ks-btn,#page-security .ks-tools select,#ks-q{border:1px solid var(--edge);border-radius:10px;background:var(--well);font-weight:600;padding:7px 14px;justify-content:center;line-height:1.65}
+#page-security .ks-btn:hover,#page-security .ks-tools select:hover,#page-security button:focus-visible{border-color:#c4a6ff;outline:1px solid #bb96ff}
+#page-security .ks-save{background:var(--vio);color:#231331;border-color:transparent}
+#page-security .ks-green{background:var(--aqua);color:#07261e;border-color:transparent;width:100%;margin-top:6px}
+#page-security button:disabled{cursor:default;opacity:.55}
+#page-security .ks-toggle{-webkit-appearance:none;appearance:none;width:37px;height:21px;border-radius:20px;position:relative;background:#525264;border:0;cursor:pointer;flex:none}
+#page-security .ks-toggle:checked{background:var(--aqua)}
+#page-security .ks-toggle:before{content:'';background:#edeaf6;position:absolute;top:3px;left:3px;width:15px;height:15px;border-radius:50%;transition:transform .18s}
+#page-security .ks-toggle:checked:before{background:#122824;transform:translateX(16px)}
+#page-security .ks-hint{font-size:12px;color:var(--dim)}
+#ks-strength{display:flex;gap:4px;direction:ltr;width:88px}
+#ks-strength i{height:4px;flex:1;background:#454257;border-radius:4px}
+#page-security .ks-log{margin-top:15px}
+#page-security .ks-tools{flex-wrap:wrap;justify-content:flex-end}
+#page-security .ks-tools select,#page-security #ks-q,#page-security .ks-tools button{font-weight:400;font-size:12px;padding:4px 10px;height:34px}
+#page-security #ks-q{width:155px}
+#page-security .ks-log-head{flex-wrap:wrap;gap:12px}
+#page-security #log-container{margin-top:13px;border:1px solid var(--edge);background:#090b12;color:#e2e0ed;overflow:auto;border-radius:12px;min-height:140px;max-height:272px;padding:8px 14px;scrollbar-width:thin;scrollbar-color:#4d4562 transparent;direction:ltr}
+#page-security .ks-event{display:grid;grid-template-columns:79px 85px minmax(0,1fr);align-items:baseline;font:13px/1.65 monospace;gap:8px;padding:6px 0;border-bottom:1px solid #ffffff0b}
+#page-security .ks-event time{font-size:12px;color:#a3a1b8}
+#page-security .ks-event b{font-size:11px;color:#83bfff}
+#page-security .ks-event .WARNING{color:#ffc477}
+#page-security .ks-event .ERROR,#page-security .ks-event .CRITICAL{color:#ff849a}
+#page-security .ks-event .DEBUG{color:#c4a3ff}
+#page-security .ks-event span{overflow-wrap:anywhere;white-space:pre-wrap}
+#page-security .ks-log.ks-big{position:fixed;inset:9px;top:9px;bottom:9px;left:9px;right:9px;z-index:250;margin:0;display:flex;flex-direction:column}
+#page-security .ks-big #log-container{flex:1;max-height:none;min-height:0}
+#page-security .ks-muted{padding:28px 0;text-align:center;color:#c3bed0;font:13px Vazirmatn,Tahoma,'Noto Sans Arabic',sans-serif}
+#dashboard-page .main.ks-open{z-index:1}
+#dashboard-page .main.ks-expanded{z-index:9999}
+#page-security.active{animation:none}
+#page-security .ks-private .ks-event span{font-size:0}
+#page-security .ks-private .ks-event span:before{content:'••••••••';font-size:14px;color:#938da6}
+@media(max-width:980px){#page-security .ks-layout{grid-template-columns:255px minmax(0,1fr)}#page-security .ks-card{padding:14px}#page-security .ks-side{padding-top:0}#page-security .ks-row{flex-wrap:wrap}#page-security .ks-hero{height:175px}#page-security .ks-hero>svg{height:175px}#page-security .ks-hero img{width:70px}}
+@media(max-width:760px){#page-security .ks-layout{grid-template-columns:1fr}#page-security .ks-hero{height:159px}#page-security .ks-hero>svg{height:160px}#page-security .ks-hero img{width:65px}#page-security .ks-line{padding:10px 0}#page-security .ks-tools{justify-content:flex-start;width:100%}#page-security .ks-tools #ks-q{width:100%;flex-basis:100%}#page-security .ks-event{grid-template-columns:80px 1fr;gap:2px}#page-security .ks-event span{grid-column:1/-1}#page-security .ks-tools select{flex:1}#page-security .ks-brand{font-size:13px}#ks-logo{width:34px}#page-security h2{font-size:20px}}
+@media(max-width:480px){#page-security .ks-grid{grid-template-columns:1fr}#page-security .ks-end .ks-btn{width:100%}#page-security .ks-end{gap:11px}#page-security .ks-head .ks-caption{display:none}#page-security .ks-tools button{padding:5px 7px}}
+@supports not (aspect-ratio:1){#page-security .ks-flex>*+*,#page-security .ks-tools>*+*,#page-security .ks-pill:before{margin-inline-start:8px}#page-security .ks-pill:before{margin-inline-end:7px}}
+#page-security .ks-field #ks-notify{background:#525264;cursor:pointer}
+#page-security .ks-field #ks-notify:checked{background:var(--aqua)}
+#page-security .ks-tools select{line-height:normal}
+#page-security .ks-field input:focus-visible{outline:none}
+</style>
 </head>
 <body>
 <div class="bg-fixed"></div>
@@ -6009,29 +6105,28 @@ body.light-mode #page-nodes{--kn-base:white;--kn-edge:#dcd6eb;--kn-main:#211c36;
 
     <!-- Security & Settings -->
     <section class="page" id="page-security">
-      <div class="page-header"><div><div class="page-title" data-en="Security & Settings" data-fa="امنیت و تنظیمات">Security & Settings</div><div class="page-sub" data-en="Settings, Password & Live logs" data-fa="تنظیمات، تغییر رمز پنل و لاگ‌های زنده">Settings, Password & Live logs</div></div></div>
-      <div class="grid-2">
-                <div class="card">
-          <div class="card-hd"><div class="card-title" data-en="Telegram Bot Settings" data-fa="تنظیمات ربات تلگرام">Telegram Bot Settings</div></div>
-          <div class="fg"><label class="fl" data-en="Bot Token" data-fa="توکن ربات">Bot Token</label><input class="fi" type="text" id="tg-token" placeholder="123456:ABC-DEF..."></div>
-          <div class="fg"><label class="fl" data-en="Admin Chat ID" data-fa="شناسه ادمین">Admin Chat ID</label><input class="fi" type="text" id="tg-admin-id" placeholder="987654321"></div>
-          <button class="btn btn-gold" onclick="saveSettings()" style="margin-top:10px;width:100%;justify-content:center" data-en="Save & Restart Bot" data-fa="ذخیره و ریستارت ربات">Save & Restart Bot</button>
-        </div>
-        <div class="card">
-          <div class="card-hd"><div class="card-title" data-en="Change Password" data-fa="تغییر رمز عبور">Change Password</div></div>
-          <div class="fg"><label class="fl" data-en="Current Password" data-fa="رمز فعلی">Current Password</label><input class="fi" type="password" id="cpw" placeholder="Current password"></div>
-          <div class="fg"><label class="fl" data-en="New Password" data-fa="رمز جدید">New Password</label><input class="fi" type="password" id="npw" placeholder="Min 4 chars"></div>
-          <button class="btn btn-gold" onclick="chgPw()" style="margin-top:10px;width:100%;justify-content:center" data-en="Update Password" data-fa="بروزرسانی رمز">Update Password</button>
-        </div>
-      </div>
-      <div class="card" style="margin-top:14px">
-        <div class="card-hd"><div class="card-title" data-en="Live Logs" data-fa="لاگ‌های زنده">Live Logs</div></div>
-        <div class="live-logs-container" id="log-container">Connecting to live logs...</div>
-      </div>
-    </section>
-
-    <!-- Settings -->
-    <section class="page" id="page-settings">
+<div class="ks-head"><div><h2><span data-fa="مرکز امنیت" data-en="Security center">مرکز امنیت</span></h2><div class="ks-caption"><span data-fa="حساب مدیر، اعلان‌ها و گزارش رویدادها" data-en="Admin account, notifications and logs">حساب مدیر، اعلان‌ها و گزارش رویدادها</span></div></div><div class="ks-flex ks-brand" dir="ltr"><img id="ks-logo" alt="">カラス</div></div>
+<div class="ks-layout">
+<div class="ks-card ks-side"><div class="ks-hero"><svg width="300" height="190" viewBox="0 0 300 190"><defs><linearGradient id="ks-s" x2="1" y2=".8"><stop stop-color="#70ffcd"/><stop offset=".46" stop-color="#bcfff1"/><stop offset="1" stop-color="#a171ff"/></linearGradient><linearGradient id="ks-bg" x2=".9" y2="1"><stop stop-color="#296354"/><stop offset=".5" stop-color="#151c29"/><stop offset="1" stop-color="#4b2c6d"/></linearGradient><pattern id="ks-grid" width="11" height="11" patternUnits="userSpaceOnUse"><circle r=".75" cx="4" cy="4" fill="#af9bff" opacity=".3"/></pattern><radialGradient id="ks-light"><stop stop-color="#8b75ff" stop-opacity=".46"/><stop offset="1" stop-color="#393352" stop-opacity="0"/></radialGradient></defs><rect width="300" height="190" fill="url(#ks-grid)"/><ellipse cx="150" cy="93" rx="144" ry="91" fill="url(#ks-light)"/><g fill="none" stroke="url(#ks-s)"><circle cx="150" cy="94" r="82" opacity=".33" stroke-dasharray="2 5"/><circle cx="150" cy="94" r="72" opacity=".28"/><path opacity=".6" d="M2 92h32l15-15h35M20 133h36l13-13h24M215 98h30l18-18h36M219 123h22l15 14h22M48 44h28l15 15h20M193 58h32l19-19h24"/><ellipse cx="150" cy="95" rx="122" ry="46" transform="rotate(-17 150 95)" opacity=".35"/></g><g fill="#78fdd0"><circle cx="34" cy="92" r="3"/><circle cx="69" cy="120" r="2"/><circle cx="76" cy="44" r="2"/></g><g fill="#bc9aff"><circle cx="263" cy="80" r="3"/><circle cx="256" cy="137" r="2"/><circle cx="225" cy="58" r="2"/></g><path d="M150 22Q176 42 210 46L207 97Q204 133 150 164Q96 133 93 97L90 46Q124 42 150 22Z" fill="url(#ks-bg)" stroke="url(#ks-s)" stroke-width="3"/><path d="M150 32Q175 50 202 53L199 96Q196 128 150 154Q104 128 101 96L98 53Q125 50 150 32Z" fill="#0e1423" stroke="url(#ks-s)" stroke-width="1.2"/><path d="M150 33L150 152Q105 126 102 95L99 54Q125 50 150 33" fill="#75ffde" opacity=".06"/><path d="M150 34L201 53 100 88 99 55Z" opacity=".1" fill="#befff6"/><path d="M119 92l31 59 22-15 22-27-44 24z" fill="#ac80ff" opacity=".17"/><g fill="#a5ffea"><circle cx="82" cy="51" r="2"/><circle cx="243" cy="119" r="2"/><circle cx="216" cy="139" r="1.5"/></g></svg><img alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgLTEyIDE0NCAxNDQiIHdpZHRoPSIxNDQiIGhlaWdodD0iMTQ0Ij48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImtyLWVkZ2UiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4MT0iMzgiIHkxPSIxNyIgeDI9Ijc5IiB5Mj0iMTAyIj48c3RvcCBzdG9wLWNvbG9yPSIjNjRlZmJjIi8+PHN0b3Agb2Zmc2V0PSIuNDMiIHN0b3AtY29sb3I9IiNjYWY4ZWYiLz48c3RvcCBvZmZzZXQ9Ii43NSIgc3RvcC1jb2xvcj0iI2JjOWJmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzk5NTJlZCIvPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSJrci1pbmsiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4MT0iNDIiIHkxPSIxMCIgeDI9IjY3IiB5Mj0iMTA0Ij48c3RvcCBzdG9wLWNvbG9yPSIjMTk0ODNmIi8+PHN0b3Agb2Zmc2V0PSIuMzMiIHN0b3AtY29sb3I9IiMxMDFiMjIiLz48c3RvcCBvZmZzZXQ9Ii41OSIgc3RvcC1jb2xvcj0iIzBiMGIxMyIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzI4MTY0MSIvPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSJrci1xdWlsbCIgeDE9IjAiIHkxPSIxIiB4Mj0iLjgiIHkyPSIuMiI+PHN0b3Agc3RvcC1jb2xvcj0iI2FmNzRmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzkyNzFlZCIgc3RvcC1vcGFjaXR5PSIwIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHBhdGggZmlsbD0idXJsKCNrci1pbmspIiBzdHJva2U9InVybCgja3ItZWRnZSkiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZD0iTTcgODBDMjAgNjMgMjAgMzkgMzMgMjRDNDkgNSA3NiA0IDk0IDMwQzExNyAzNSAxMzIgNDQgMTM4IDYxUTEyNiA1NSAxMDUgNTdMODggNjBRNzkgNjkgODEgODVMNzQgODBRNzEgOTggNTQgMTEyTDU3IDk0TDM0IDEwNUw0NCA4NEwxNyA5NUwyOSA3MVoiLz48cGF0aCBmaWxsPSIjNmJlZWMzIiBkPSJNMjIgNThRMzYgNSA3MiAxN0M0OCAxNSAzNyAzOCAyMiA1OFoiLz48cGF0aCBmaWxsPSIjNWZiZGFkIiBvcGFjaXR5PSIuNTgiIGQ9Ik0zMCA1OVE0NSAyMyA2NyAyMlE0OCAyOCAzMCA1OVoiLz48cGF0aCBmaWxsPSJ1cmwoI2tyLXF1aWxsKSIgZD0iTTE5IDkwTDY0IDQyUTUyIDcyIDE5IDkwTTM3IDEwMEw3NCA1M1E2NSA4MyAzNyAxMDBNNTYgMTA4TDc2IDY3UTcyIDk1IDU2IDEwOCIvPjxwYXRoIGZpbGw9IiMwYTBjMTIiIGQ9Ik00OSA0MlE3MyAyNiA5NCAzMEw4NiA1Mkw1NCA1NEw2NCA0M1oiLz48cGF0aCBmaWxsPSJ1cmwoI2tyLWVkZ2UpIiBkPSJNOTIgMzJRMTE5IDM3IDEzNCA1NlExMTEgNDQgODQgNDdaIi8+PHBhdGggZmlsbD0iIzM1NTQ1OSIgZD0iTTg4IDQ0TDk4IDM2TDEwNCAzOEw5NiAzOVoiLz48cGF0aCBmaWxsPSIjYWNhNGNjIiBkPSJNODQgNTFRMTA4IDQ4IDEyOSA1NFExMDkgNTIgODggNThaIi8+PHBhdGggZmlsbD0iIzY4ZmFjMSIgZD0iTTYxIDM2UTcyIDM2IDgyIDQxUTY5IDUxIDYxIDM2WiIvPjxjaXJjbGUgY3g9IjcyIiBjeT0iNDAiIHI9IjMiIGZpbGw9IiMwOTEzMTUiLz48Y2lyY2xlIGN4PSI3My40IiBjeT0iMzkuNCIgcj0iMS4xNSIgZmlsbD0id2hpdGUiLz48L3N2Zz4="></div><h3><span data-fa="حساب مدیر" data-en="Admin account">حساب مدیر</span></h3>
+<div class="ks-row ks-line"><span class="ks-flex"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 .01 0M12 6v6l4 2"/></svg><span data-fa="خروج پس از بی‌کاری" data-en="Idle timeout">خروج پس از بی‌کاری</span></span><span data-fa="۱۵ دقیقه" data-en="15 min">۱۵ دقیقه</span></div>
+<div class="ks-row ks-line"><span class="ks-flex"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 11 22 3l-4 18-7-6-4 3v-5l10-6-8 7"/></svg><span data-fa="ربات تلگرام" data-en="Telegram">ربات تلگرام</span></span><span class="ks-pill" id="ks-bot">—</span></div>
+<div class="ks-row ks-line"><span class="ks-flex"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12Q12-2 22 12 12 26 2 12M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></svg><span data-fa="حالت خصوصی" data-en="Privacy mode">حالت خصوصی</span></span><input class="ks-toggle" type="checkbox" id="ks-privacy" aria-label="حالت خصوصی / Privacy mode"></div>
+<div class="ks-hint"><span data-fa="مقادیر فیلدها و متن لاگ‌ها پنهان می‌شوند." data-en="Hides field values and log messages.">مقادیر فیلدها و متن لاگ‌ها پنهان می‌شوند.</span></div>
+<button id="ks-jump" class="ks-btn ks-green"><span data-fa="مشاهده لاگ‌های زنده" data-en="View live logs">مشاهده لاگ‌های زنده</span></button></div>
+<div class="ks-stack">
+<form class="ks-card" id="ks-password"><div class="ks-row"><h3 class="ks-flex"><span class="ks-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10V7a6 6 0 0 1 12 0v3M4 10h16v11H4zM12 14v3"/></svg></span><span data-fa="تغییر رمز عبور" data-en="Change password">تغییر رمز عبور</span></h3><span class="ks-pill"><span data-fa="حساب مدیر" data-en="Admin">حساب مدیر</span></span></div>
+<div class="ks-grid"><div class="ks-control"><label for="cpw"><span data-fa="رمز فعلی" data-en="Current password">رمز فعلی</span></label><div class="ks-field"><input type="password" autocomplete="current-password" spellcheck="false" id="cpw"><button class="ks-eye" type="button" data-eye="cpw" aria-controls="cpw"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12Q12-2 22 12 12 26 2 12M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></svg></button></div></div><div class="ks-control"><label for="npw"><span data-fa="رمز جدید" data-en="New password">رمز جدید</span></label><div class="ks-field"><input type="password" autocomplete="new-password" spellcheck="false" id="npw"><button class="ks-eye" type="button" data-eye="npw" aria-controls="npw"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12Q12-2 22 12 12 26 2 12M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></svg></button></div></div><div class="ks-control"><label for="ks-repeat"><span data-fa="تکرار رمز جدید" data-en="Confirm new password">تکرار رمز جدید</span></label><div class="ks-field"><input type="password" autocomplete="new-password" spellcheck="false" id="ks-repeat"><button class="ks-eye" type="button" data-eye="ks-repeat" aria-controls="ks-repeat"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12Q12-2 22 12 12 26 2 12M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></svg></button></div></div></div>
+<div class="ks-row ks-end"><div class="ks-flex"><span class="ks-hint" id="ks-quality"></span><div id="ks-strength"><i></i><i></i><i></i><i></i></div></div><small id="ks-match" style="color:#ff859b" role="status"></small><button type="submit" class="ks-btn ks-save"><span data-fa="ذخیره رمز" data-en="Update password">ذخیره رمز</span></button></div></form>
+<div class="ks-card"><div class="ks-row"><h3 class="ks-flex"><span class="ks-icon ks-blue"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 11 22 3l-4 18-7-6-4 3v-5l10-6-8 7"/></svg></span><span data-fa="ربات تلگرام" data-en="Telegram bot">ربات تلگرام</span></h3><span class="ks-caption"><span data-fa="تنظیمات اعلان‌ها" data-en="Notification settings">تنظیمات اعلان‌ها</span></span></div>
+<div class="ks-grid"><div class="ks-control"><label for="tg-token"><span data-fa="توکن ربات" data-en="Bot token">توکن ربات</span></label><div class="ks-field"><input type="password" autocomplete="off" spellcheck="false" id="tg-token"><button class="ks-eye" type="button" data-eye="tg-token" aria-controls="tg-token"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12Q12-2 22 12 12 26 2 12M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></svg></button></div></div><div class="ks-control"><label for="tg-admin-id"><span data-fa="شناسه مدیر" data-en="Admin chat ID">شناسه مدیر</span></label><div class="ks-field"><input type="password" autocomplete="off" spellcheck="false" id="tg-admin-id"><button class="ks-eye" type="button" data-eye="tg-admin-id" aria-controls="tg-admin-id"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12Q12-2 22 12 12 26 2 12M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></svg></button></div></div>
+<div class="ks-control"><label for="ks-notify"><span data-fa="اعلان اتصال و قطع کلاینت‌ها" data-en="Client connection alerts">اعلان اتصال و قطع کلاینت‌ها</span></label><div class="ks-field" style="height:41px;justify-content:space-between;padding:0 12px"><input class="ks-toggle" id="ks-notify" type="checkbox" style="padding:0;width:37px;height:21px;flex:none;border-radius:20px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 3 4 0"/></svg></div></div></div>
+<div class="ks-row ks-end"><span class="ks-caption" id="ks-load"></span><button class="ks-btn ks-save" id="ks-save" disabled onclick="saveSettings()"><span data-fa="ذخیره و راه‌اندازی مجدد" data-en="Save and restart bot">ذخیره و راه‌اندازی مجدد</span></button></div>
+</div></div></div>
+<div id="ks-logs" class="ks-card ks-log"><div class="ks-row ks-log-head"><div class="ks-flex"><h3 class="ks-flex"><span class="ks-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5l7 7-7 7m9 0h7"/></svg></span><span data-fa="لاگ‌های زنده" data-en="Live logs">لاگ‌های زنده</span></h3><span class="ks-pill" id="ks-stream"></span></div>
+<div class="ks-tools"><input id="ks-q" type="search" aria-label="جست‌وجو / Search" data-ph-fa="جست‌وجو در لاگ‌ها" data-ph-en="Search logs"><select id="ks-level" aria-label="نوع رویداد / Level">
+<option value="" data-fa="همه رویدادها" data-en="All events">همه رویدادها</option><option value="INFO" data-fa="اطلاعات" data-en="Info">اطلاعات</option><option value="WARNING" data-fa="هشدار" data-en="Warnings">هشدار</option><option value="ERROR" data-fa="خطا" data-en="Errors">خطا</option><option value="DEBUG" data-fa="اشکال‌زدایی" data-en="Debug">اشکال‌زدایی</option></select><button id="ks-pause" class="ks-btn"></button><button id="ks-size" class="ks-btn"></button></div></div><div id="log-container"></div></div>
+</section>
+<section class="page" id="page-settings">
       <div class="page-header"><div><div class="page-title" data-en="Settings" data-fa="تنظیمات">Settings</div><div class="page-sub" data-en="Railway Permanent Database & Preferences" data-fa="دیتابیس دائمی Railway و تنظیمات">Railway Permanent Database & Preferences</div></div></div>
 
         <!-- Panel Role & Node Settings -->
@@ -6491,7 +6586,7 @@ let allAddrs=[];
 })();
 
 let isAuthenticated=false;
-let logsWS=null;
+
 
 function setTheme(t){
   theme=t;
@@ -6521,27 +6616,119 @@ function setLang(l){
     if(v)el.placeholder=v;
   });
   kaUpdate();
+  ksUI.refresh();
   knView.draw();
   userAnalytics.render();
   filterLinks();
   krShowMeters(krMeterSample);updChartColors();updChart();
 }
 
-function connectLogsWS(){
-  if(!isAuthenticated)return;
-  if(logsWS){try{logsWS.close()}catch(e){}}
-  const protocol=location.protocol==='https:'?'wss:':'ws:';
-  const token=document.cookie.split('; ').find(r=>r.startsWith('ren_session='))?.split('=')[1];
-  if(!token)return;
-  logsWS=new WebSocket(`${protocol}//${location.host}/ws/live-logs?token=${token}`);
-  logsWS.onmessage=function(e){
-    const c=$m('log-container');
-    if(c){c.textContent+=e.data+'\n';c.scrollTop=c.scrollHeight}
-  };
-  logsWS.onerror=function(){$m('log-container').textContent='Connection error. Reconnecting...'};
-  logsWS.onclose=function(){setTimeout(connectLogsWS,5000)};
-}
+const ksUI=(()=>{
+ const g=id=>$m('ks-'+id),t=kiText,root=$m('page-security'),box=$m('log-container');
+ const eyes=Array.from(root.querySelectorAll('[data-eye]'));
+ let events=[],paused=false,timer=null,serial=0,active=false,connected=null,botState=null;
+ g('logo').src=document.querySelector('link[rel=icon]').href;
+ function reveal(b,on){
+   const field=$m(b.dataset.eye);
+   field.type=on?'text':'password';
+   b.setAttribute('aria-pressed',String(on));
+   b.title=on?t('پنهان کردن','Hide'):t('نمایش','Show');
+   b.setAttribute('aria-label',b.title+' '+root.querySelector('label[for="'+field.id+'"]').textContent);
+ }
+ function cover(){eyes.forEach(b=>reveal(b,false))}
+ eyes.forEach(b=>b.onclick=()=>reveal(b,b.getAttribute('aria-pressed')!=='true'));
+ function strength(){
+   const value=$m('npw').value;
+   const score=!value?0:value.length<8?1:value.length<12?2:value.length<16?3:4;
+   g('quality').textContent=[t('طول رمز جدید','New password length'),t('کوتاه','Short'),t('متوسط','Medium'),t('بلند','Long'),t('خیلی بلند','Very long')][score];
+   Array.from(g('strength').children).forEach((i,k)=>i.style.background=k<score?['','#ff849a','#ffc477','#c9a2ff','#69e1bf'][score]:'');
+   g('match').textContent=g('repeat').value&&value!==g('repeat').value?t('تکرار رمز یکسان نیست','Passwords do not match'):'';
+ }
+ $m('npw').oninput=g('repeat').oninput=strength;
+ function indicators(){
+   g('bot').textContent=botState===null?'—':botState?t('در حال اجرا','Running'):t('غیرفعال','Inactive');
+   g('bot').classList.toggle('ok',botState===true);
+   g('stream').textContent=paused?t('مکث','Paused'):connected===null?t('در حال دریافت','Loading'):connected?t('زنده','Live'):t('قطع ارتباط','Offline');
+   g('stream').classList.toggle('ok',!paused&&connected===true);
+   g('pause').textContent=paused?t('ادامه','Resume'):t('مکث','Pause');
+ }
+ function render(){
+   const q=g('q').value.trim().toLowerCase(),level=g('level').value;
+   const end=box.scrollTop+box.clientHeight>=box.scrollHeight-18||!box.querySelector('.ks-event');
+   const list=document.createDocumentFragment();
+   for(const line of events){
+     const m=line.match(/^(?:\d{4}-\d\d-\d\d )?(\d\d:\d\d:\d\d)(?:[.,]\d+)?\s+\[([A-Z]+)\]\s*([\s\S]*)/);
+     const type=m?m[2]:'INFO';
+     if((level&&type!==level&&!(level==='ERROR'&&type==='CRITICAL'))||!line.toLowerCase().includes(q))continue;
+     const row=document.createElement('div');row.className='ks-event';
+     const time=document.createElement('time'),badge=document.createElement('b'),msg=document.createElement('span');
+     time.textContent=m?m[1]:'—';badge.className=type;badge.textContent='● '+type;msg.dir='auto';
+     msg.textContent=g('privacy').checked?'••••••••':m?m[3]:line;
+     row.append(time,badge,msg);list.appendChild(row);
+   }
+   if(!list.childNodes.length){
+     const empty=document.createElement('div');empty.className='ks-muted';empty.dir='auto';
+     empty.textContent=connected===null?t('در حال دریافت رویدادها…','Loading events…'):!connected?t('دریافت لاگ‌ها ممکن نشد','Logs unavailable'):events.length?t('نتیجه‌ای پیدا نشد','No matching events'):t('هنوز رویدادی ثبت نشده','No events yet');
+     list.appendChild(empty)
+   }
+   box.textContent='';box.appendChild(list);if(end)box.scrollTop=box.scrollHeight;
+   indicators();
+ }
+ g('privacy').onchange=()=>{
+   cover();eyes.forEach(b=>b.disabled=g('privacy').checked);
+   g('q').value='';g('q').disabled=g('privacy').checked;render();
+ };
+ g('q').oninput=g('level').onchange=render;
+ async function poll(){
+   clearTimeout(timer);
+   if(!active||paused||document.hidden||!isAuthenticated)return;
+   const seq=++serial;
+   try{
+     const r=await fetch('/api/security/events',{cache:'no-store'});
+     if(seq!==serial)return;
+     if(r.status===401){showLogin();return}
+     if(!r.ok)throw Error();
+     const d=await r.json();if(seq!==serial)return;
+     const changed=connected!==true||events.length!==d.events.length||d.events.some((v,i)=>events[i]!==v);
+     events=d.events;connected=true;botState=d.bot_running;
+     if(changed)render();else indicators();
+   }catch(e){if(seq===serial){connected=false;render()}}
+   finally{if(seq===serial&&active&&!paused)timer=setTimeout(poll,3000)}
+ }
+ function expand(on){
+   g('logs').classList.toggle('ks-big',on);
+   root.parentElement.classList.toggle('ks-expanded',on);
+   g('size').setAttribute('aria-pressed',String(on));g('size').textContent=on?t('کوچک‌سازی','Restore'):t('تمام‌صفحه','Expand');
+ }
+ g('size').onclick=()=>expand(!g('logs').classList.contains('ks-big'));
+ document.addEventListener('keydown',e=>{if(active&&e.key==='Escape')expand(false)});
+ g('pause').onclick=()=>{paused=!paused;serial++;clearTimeout(timer);indicators();if(!paused)poll()};
+ function sync(){
+   active=isAuthenticated&&root.classList.contains('active');
+   root.parentElement.classList.toggle('ks-open',active);
+   serial++;clearTimeout(timer);cover();
+   if(!active){expand(false);return}
+   poll();
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){cover();serial++;clearTimeout(timer)}else if(active)poll()});
+ function clear(){
+   sync();paused=false;events=[];connected=null;botState=null;g('q').value='';
+   for(const id of ['cpw','npw','ks-repeat','tg-token','tg-admin-id'])$m(id).value='';
+   g('save').disabled=true;strength();render();
+ }
+ function refresh(){cover();strength();render();expand(g('logs').classList.contains('ks-big'))}
+ return {sync,clear,refresh,cover,strength,poll};
+})();
 
+$m('ks-jump').onclick=()=>$m('ks-logs').scrollIntoView({behavior:'smooth',block:'center'});
+$m('ks-password').onsubmit=async e=>{
+ e.preventDefault();
+ if($m('npw').value!==$m('ks-repeat').value){toast(kiText('رمزها یکسان نیستند','Passwords do not match'),true);return}
+ const btn=$m('ks-password').querySelector('[type=submit]');
+ if(btn.disabled)return;
+ btn.disabled=true;
+ try{await chgPw()}finally{btn.disabled=false}
+};
 // Karasu: the server enforces both the inactivity limit and the original hard expiry.
 const panelIdle = (()=>{
   const limit=15*60*1000, batch=10000;
@@ -6655,7 +6842,7 @@ async function checkAuth(){
 function showLogin(){
   isAuthenticated=false;krMetersStop();
   panelIdle.stop();manualEntry.clear();krLogin.reset();krLogin.render();
-  if(logsWS){logsWS.onclose=null;logsWS.close();logsWS=null}
+  ksUI.clear();
   document.querySelectorAll('.mo.show').forEach(el=>el.classList.remove('show'));
   $m('login-err').style.display='none';
   document.documentElement.classList.add('login-scene');
@@ -6680,7 +6867,7 @@ function showDashboard(remaining){
   loadNodes();      
   loadNotifs();
   updateNotifBadge();
-  connectLogsWS();
+  ksUI.sync();
 }
 
 let submittingLogin=false;
@@ -6888,6 +7075,7 @@ function switchPage(id){
   if(id==='traffic')userAnalytics.render();
   $m('page-nodes').parentElement.classList.toggle('kn-open',id==='nodes');
   if(id==='nodes')knView.draw();
+  ksUI.sync();
   krMetersSync();
   document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.page===id));
 }
@@ -7365,9 +7553,14 @@ function dlQR(){
 }
 
 async function loadSettings(){
+  $m('ks-save').disabled=true;
   try{
     const r=await fetch('/api/settings');
     if(r.ok){const d=await r.json();
+      if(!isAuthenticated)return;
+      $m('ks-notify').checked=!!d.notify_connections;
+      $m('ks-save').disabled=false;
+      $m('ks-load').textContent='';
       $m('tg-token').value=d.telegram_token||'';
       $m('tg-admin-id').value=d.telegram_admin_id||'';
       if($m('rw-tg-token'))$m('rw-tg-token').value=d.telegram_token||'';
@@ -7375,17 +7568,21 @@ async function loadSettings(){
       if($m('rw-token'))$m('rw-token').value=d.railway_token||'';
       if($m('rw-tg-notify-conn'))$m('rw-tg-notify-conn').checked=!!d.notify_connections;
     }
-  }catch(e){}
+  }catch(e){}finally{
+    if($m('ks-save').disabled)$m('ks-load').textContent=kiText('دریافت تنظیمات انجام نشد','Settings unavailable');
+  }
 }
 
 async function saveSettings(){
-  const tok=$m('tg-token').value.trim();
-  const adm=$m('tg-admin-id').value.trim();
-  try{
-    const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({telegram_token:tok,telegram_admin_id:adm})});
-    if(r.ok)toast('Bot settings saved & restarted');
-    else toast('Failed to save settings',true);
-  }catch(e){toast('Error saving settings',true)}
+ const b=$m('ks-save');if(b.disabled)return;
+ b.disabled=true;ksUI.cover();
+ try{
+   const body={telegram_token:$m('tg-token').value.trim(),telegram_admin_id:$m('tg-admin-id').value.trim(),notify_connections:$m('ks-notify').checked};
+   const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+   if(!r.ok)throw Error();
+   toast(kiText('تنظیمات تلگرام ذخیره شد','Telegram settings saved'));ksUI.poll()
+ }catch(e){toast(kiText('ذخیره انجام نشد','Save failed'),true)}
+ finally{b.disabled=!isAuthenticated}
 }
 
 async function saveAllSettings(){
@@ -8103,7 +8300,7 @@ async function chgPw(){
   try{
     const r=await fetch('/api/change-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({current_password:cur,new_password:nw})});
     if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.detail||'Error')}
-    toast('Password updated');$m('cpw').value='';$m('npw').value='';
+    toast(kiText('رمز تغییر کرد','Password updated'));$m('cpw').value='';$m('npw').value='';$m('ks-repeat').value='';ksUI.cover();ksUI.strength();
   }catch(e){toast(e.message,true)}
 }
 
