@@ -5541,6 +5541,22 @@ body.light-mode #page-inbounds{--ki-copy:#007754;--ki-sub:#7235bd;--ki-qr:#0066a
 #mo-add #port{width:100px;margin-right:15px}
 #mo-add #external{accent-color:#be98ff}
 #mo-add option{background:#181722}
+
+#mo-add nav{grid-template-columns:1fr 1.35fr 1fr}
+#mo-add #mt-tab[aria-pressed=true]{background:#163c34;color:#82f2cf}
+#mo-add.mt-mode aside,#mo-add.mt-mode footer:not(#mt-footer){display:none}
+#mo-add #mt-info{text-align:center;background:radial-gradient(ellipse at 25% 0%,#16433b,transparent 60%),linear-gradient(145deg,#10141b,#251c36);border:1px solid #413655;border-radius:18px;padding:16px;align-self:start;min-width:0}
+#mt-orbit{display:grid;place-items:center;height:115px;background:repeating-radial-gradient(circle,#76ffcb38 0,transparent 1px,transparent 17px);border-radius:50%}
+#mt-info>div:not(:first-child){display:flex;justify-content:space-between;border-top:1px solid #ffffff16;margin-top:12px;padding-top:10px;font-size:12px;color:#b6b2cb}
+#mt-info strong{color:#83e8c4;max-width:58%;overflow-wrap:anywhere}
+#mo-add #mt-create{background:#81e9ca;color:#0e241f}
+#mo-add #mt-items>div{border-top:1px solid #373745;display:flex;align-items:center;margin-top:10px;padding-top:10px;flex-wrap:wrap}
+#mt-items b{flex:1;min-width:70px;overflow-wrap:anywhere}
+#mo-add #mt-items button,#mo-add #mt-reload{color:#d4b9ff;font-size:12px;padding:6px 9px;margin:3px}
+#mo-add #mt-items button:last-child{color:#ffa9b1}
+#mt-notice{font-size:13px;margin:12px 0;color:#e4c6ff;overflow-wrap:anywhere}
+@media(max-width:560px){#mo-add nav button{padding:7px 1px;font-size:11px}#mt-orbit{height:68px}}
+
 #mo-add [hidden]{display:none!important}
 
 @media(max-width:800px){#mo-add main{grid-template-columns:1fr;gap:14px;padding:15px}
@@ -6366,7 +6382,15 @@ body:not(.light-mode) #page-settings .card{background:radial-gradient(ellipse 66
 <!-- Modals -->
 <div class="mo" id="mo-add" onclick="if(event.target===this)this.classList.remove('show')">
 <div class="ka-shell" role="dialog" aria-modal="true" aria-labelledby="ka-title"><header><div><b id="ka-title"><span data-fa="ایجاد کلاینت" data-en="Create client">ایجاد کلاینت</span></b></div><button type="button" id="close" aria-label="بستن">×</button></header>
-<main class="ip-field"><section><nav><button type="button" id="basic" aria-pressed="true"><span data-fa="مشخصات و پلن" data-en="Details & plan">مشخصات و پلن</span></button><button type="button" id="tech" aria-pressed="false"><span data-fa="تنظیمات پیشرفته" data-en="Advanced">تنظیمات پیشرفته</span></button></nav>
+<main class="ip-field"><section><nav><button type="button" id="basic" aria-pressed="true"><span data-fa="مشخصات و پلن" data-en="Details & plan">مشخصات و پلن</span></button><button type="button" id="tech" aria-pressed="false"><span data-fa="تنظیمات پیشرفته" data-en="Advanced">تنظیمات پیشرفته</span></button><button id="mt-tab" type="button" aria-pressed="false">MTProxy</button></nav>
+<div id="mt-form" hidden>
+<label for="mt-name"><span data-fa="نام پروکسی تلگرام" data-en="Telegram proxy name">نام پروکسی تلگرام</span></label>
+<input class="wide" id="mt-name" maxlength="48" dir="auto" autocomplete="off" placeholder="Telegram-01">
+<small><span data-fa="هر پروکسی کلید جدا دارد. تغییر فهرست، اتصال پروکسی‌های تلگرام را لحظه‌ای قطع می‌کند." data-en="Each entry has its own secret. Editing this list briefly restarts Telegram connections.">هر پروکسی کلید جدا دارد. تغییر فهرست، اتصال پروکسی‌های تلگرام را لحظه‌ای قطع می‌کند.</span></small>
+<div id="mt-notice" role="status"></div>
+<div class="row"><b><span data-fa="پروکسی‌های من" data-en="My proxies">پروکسی‌های من</span></b><button id="mt-reload" type="button"><span data-fa="به‌روزرسانی" data-en="Refresh">به‌روزرسانی</span></button></div>
+<div id="mt-items"></div>
+</div>
 <div id="general"><div class="row"><label for="nl"><span data-fa="نام کلاینت" data-en="Client name">نام کلاینت</span></label><small><span data-fa="پرچم به نام اضافه می‌شود" data-en="Flag prefixes the name">پرچم به نام اضافه می‌شود</span></small></div><div class="ka-input"><button id="ka-prefix" type="button" hidden>×</button><input id="nl" data-ph-en="e.g. User 1" data-ph-fa="مثلاً کاربر ۱" dir="auto"></div><div id="flags">
 <button type="button" data-flag="🇳🇱" title="Netherlands" data-title-fa="هلند" data-title-en="Netherlands" aria-pressed="false"><svg class="ka-flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" y="0" fill="#ae1c28"/><rect width="30" height="6.67" y="6.67" fill="white"/><rect width="30" height="6.67" y="13.33" fill="#21468b"/></svg></button>
 <button type="button" data-flag="🇺🇸" title="USA" data-title-fa="آمریکا" data-title-en="USA" aria-pressed="false"><svg class="ka-flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" y="0" fill="white"/><rect width="30" height="1.54" y="0.0" fill="#b22234"/><rect width="30" height="1.54" y="3.077" fill="#b22234"/><rect width="30" height="1.54" y="6.154" fill="#b22234"/><rect width="30" height="1.54" y="9.231" fill="#b22234"/><rect width="30" height="1.54" y="12.308" fill="#b22234"/><rect width="30" height="1.54" y="15.385" fill="#b22234"/><rect width="30" height="1.54" y="18.462" fill="#b22234"/><rect width="13" height="10.77" fill="#3c3b6e"/><g fill="white"><circle cx="1.10" cy="1.05" r=".42"/><circle cx="3.26" cy="1.05" r=".42"/><circle cx="5.42" cy="1.05" r=".42"/><circle cx="7.58" cy="1.05" r=".42"/><circle cx="9.74" cy="1.05" r=".42"/><circle cx="11.90" cy="1.05" r=".42"/><circle cx="2.18" cy="2.13" r=".42"/><circle cx="4.34" cy="2.13" r=".42"/><circle cx="6.50" cy="2.13" r=".42"/><circle cx="8.66" cy="2.13" r=".42"/><circle cx="10.82" cy="2.13" r=".42"/><circle cx="1.10" cy="3.21" r=".42"/><circle cx="3.26" cy="3.21" r=".42"/><circle cx="5.42" cy="3.21" r=".42"/><circle cx="7.58" cy="3.21" r=".42"/><circle cx="9.74" cy="3.21" r=".42"/><circle cx="11.90" cy="3.21" r=".42"/><circle cx="2.18" cy="4.29" r=".42"/><circle cx="4.34" cy="4.29" r=".42"/><circle cx="6.50" cy="4.29" r=".42"/><circle cx="8.66" cy="4.29" r=".42"/><circle cx="10.82" cy="4.29" r=".42"/><circle cx="1.10" cy="5.37" r=".42"/><circle cx="3.26" cy="5.37" r=".42"/><circle cx="5.42" cy="5.37" r=".42"/><circle cx="7.58" cy="5.37" r=".42"/><circle cx="9.74" cy="5.37" r=".42"/><circle cx="11.90" cy="5.37" r=".42"/><circle cx="2.18" cy="6.45" r=".42"/><circle cx="4.34" cy="6.45" r=".42"/><circle cx="6.50" cy="6.45" r=".42"/><circle cx="8.66" cy="6.45" r=".42"/><circle cx="10.82" cy="6.45" r=".42"/><circle cx="1.10" cy="7.53" r=".42"/><circle cx="3.26" cy="7.53" r=".42"/><circle cx="5.42" cy="7.53" r=".42"/><circle cx="7.58" cy="7.53" r=".42"/><circle cx="9.74" cy="7.53" r=".42"/><circle cx="11.90" cy="7.53" r=".42"/><circle cx="2.18" cy="8.61" r=".42"/><circle cx="4.34" cy="8.61" r=".42"/><circle cx="6.50" cy="8.61" r=".42"/><circle cx="8.66" cy="8.61" r=".42"/><circle cx="10.82" cy="8.61" r=".42"/><circle cx="1.10" cy="9.69" r=".42"/><circle cx="3.26" cy="9.69" r=".42"/><circle cx="5.42" cy="9.69" r=".42"/><circle cx="7.58" cy="9.69" r=".42"/><circle cx="9.74" cy="9.69" r=".42"/><circle cx="11.90" cy="9.69" r=".42"/></g></svg></button>
@@ -6446,7 +6470,11 @@ body:not(.light-mode) #page-settings .card{background:radial-gradient(ellipse 66
 <label for="nc" data-fa="انتخاب سریع سقف آی‌پی" data-en="Quick IP limit">انتخاب سریع سقف آی‌پی</label>
       <div class="ip-picks" dir="ltr"><button type="button" data-cap="1" aria-pressed="false">1</button><button type="button" data-cap="2" aria-pressed="false">2</button><button type="button" data-cap="3" aria-pressed="false">3</button><button type="button" data-cap="4" aria-pressed="false">4</button><button type="button" data-cap="5" aria-pressed="false">5</button><button type="button" data-cap="0" aria-pressed="false">∞</button></div>
 </div></section>
-<aside><div class="inner"><div class="art"><span class="brand" lang="ja">カラス</span><span class="live"><span data-fa="پیش‌نمایش زنده" data-en="Live preview">پیش‌نمایش زنده</span></span>
+<div id="mt-info" hidden><div id="mt-orbit"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#7ce8c9" stroke-width="1.4" stroke-linejoin="round"><path d="M2 11 22 3l-4 18-7-6-4 3v-5l10-6-8 7"/></svg></div>
+<b dir="ltr">Telegram MTProxy</b>
+<div><span data-fa="آدرس عمومی" data-en="Public hostname">آدرس عمومی</span><strong dir="ltr" id="mt-host"></strong></div>
+<div><span data-fa="پورت عمومی" data-en="Public port">پورت عمومی</span><strong id="mt-port"></strong></div>
+<div><span data-fa="وضعیت سرویس" data-en="Service status">وضعیت سرویس</span><strong id="mt-state"></strong></div></div><aside><div class="inner"><div class="art"><span class="brand" lang="ja">カラス</span><span class="live"><span data-fa="پیش‌نمایش زنده" data-en="Live preview">پیش‌نمایش زنده</span></span>
 <svg viewBox="0 0 300 176" aria-hidden="true">
 <defs>
 <linearGradient id="wave"><stop stop-color="#9d67ff"/><stop offset=".25" stop-color="#c6a4ff"/><stop offset=".5" stop-color="#6a3aba" stop-opacity=".04"/><stop offset=".78" stop-color="#9d70fe"/><stop offset="1" stop-color="#c49aff"/></linearGradient>
@@ -6469,6 +6497,7 @@ body:not(.light-mode) #page-settings .card{background:radial-gradient(ellipse 66
 <path fill="#7e55bb" d="M170 84L183 85 201 92 180 89 165 97Z"/>
 <path fill="white" d="M151 80L165 78 158 83Z"/></g></svg>
 <div class="name" id="nickname" dir="auto"></div><span id="modes" dir="ltr"></span></div><div class="stats" aria-live="polite"><div class="row"><small><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 20V4m-5 5 5-5 5 5m5-5v16m-5-5 5 5 5-5"/></svg><span data-fa="حجم ترافیک" data-en="Traffic">حجم ترافیک</span></small><b id="traffic"></b></div><div class="row"><small><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 3v4M17 3v4M3 10h18M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M8 15l3 3 5-5"/></svg><span data-fa="مدت اعتبار" data-en="Validity">مدت اعتبار</span></small><b id="duration"></b></div><div class="row"><small><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M9 3h6v6H9zM2 15h6v6H2zM16 15h6v6h-6zM12 9v3M5 15v-3h14v3"/></svg><span data-fa="آی‌پی هم‌زمان" data-en="IP limit">آی‌پی هم‌زمان</span></small><b id="limit"></b></div></div></div></aside></main>
+<footer id="mt-footer" hidden><small><span data-fa="مستقل از ساب و سهمیه کلاینت‌ها" data-en="Independent of subscriptions and quotas">مستقل از ساب و سهمیه کلاینت‌ها</span></small><div><button type="button" id="mt-create" class="primary" disabled><span data-fa="ساخت پروکسی تلگرام" data-en="Create Telegram proxy">ساخت پروکسی تلگرام</span></button></div></footer>
 <footer><small><span data-fa="صفر یا خالی یعنی نامحدود" data-en="Zero or blank means unlimited">صفر یا خالی یعنی نامحدود</span></small><div><button id="cancel" type="button"><span data-fa="انصراف" data-en="Cancel">انصراف</span></button><button id="ka-create" type="button" class="primary"><span data-fa="ایجاد کلاینت" data-en="Create client">ایجاد کلاینت</span></button></div></footer>
 </div>
 </div>
@@ -6951,6 +6980,7 @@ async function checkAuth(){
 }
 
 function showLogin(){
+  $m("mt-items").textContent='';$m("mt-name").value="";
   isAuthenticated=false;krMetersStop();
   panelIdle.stop();manualEntry.clear();krLogin.reset();krLogin.render();
   ksUI.clear();
@@ -7399,7 +7429,7 @@ $m('dcards').addEventListener('click',event=>{
 });
 document.addEventListener('click',e=>{if(!e.target.closest('#dcards [data-ki]'))kiDismiss()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')kiDismiss(true)});
-document.addEventListener('focusin',e=>{if(!e.target.closest('.ki-actions:has(.ki-more[aria-expanded=true])'))kiDismiss()});
+document.addEventListener('focusin',e=>{if(!e.target.closest('.ki-actions')?.querySelector('.ki-more[aria-expanded=true]'))kiDismiss()});
 
 async function togLink(el){
   const uid=el.dataset.uid;
@@ -7432,7 +7462,90 @@ function kaName(el,label){
 function kaLabel(){
   return (kaFlag?kaFlag+' ':'')+($m('nl').value.trim()||'New Link');
 }
+const mt=k=>$m('mt-'+k);
+function mtMode(on){
+  kaModal.classList.toggle('mt-mode',on);
+  for(const id of ['form','footer','info'])mt(id).hidden=!on;
+  mt('tab').setAttribute('aria-pressed',String(on));
+  if(on){
+    for(const id of ['basic','tech'])$m(id).setAttribute('aria-pressed','false');
+    $m('general').hidden=$m('more').hidden=true;
+    kaModal.querySelector('main').scrollTop=0;
+  }
+}
+function mtMsg(code){
+ const t=kiText;
+ return ({
+  disabled:t('MTProxy روی این سرور فعال نشده.','MTProxy is disabled.'),
+  binary:t('فایل اجرایی MTProxy نصب نشده.','Missing MTProxy binary.'),
+  conflict:t('پورت سرویس با پورت وب تداخل دارد.','Port conflict.'),
+  address:t('آدرس و پورت عمومی TCP را در تنظیمات میزبان وارد کن.','Configure public TCP hostname and port.'),
+  storage:t('خطای ذخیره‌سازی','Storage error'),
+  config:t('تنظیمات تلگرام دریافت نشد.','Telegram configuration unavailable.'),
+  running:t('در حال اجرا','Running'),ready:t('آماده ساخت','Ready'),
+  starting:t('شروع سرویس','Starting'),refresh:t('خطای به‌روزرسانی','Refresh failed'),
+  failed:t('سرویس اجرا نشد.','Service unavailable.'),duplicate:t('نام تکراری است.','Duplicate name.'),
+  full:t('ظرفیت تکمیل است.','At capacity.'),name:t('یک نام معتبر وارد کن.','Enter a valid name.'),
+  copied:t('لینک خصوصی کپی شد.','Private link copied.'),saved:t('ساخته شد. اتصال را در تلگرام امتحان کن.','Created. Test in Telegram.'),
+  copyfail:t('کپی نشد. از دکمه تلگرام استفاده کن.','Use the Telegram button instead.')
+ })[code]||t('عملیات انجام نشد. دوباره بررسی کن.','Operation failed. Refresh and retry.');
+}
+let mtBusy=false,mtCan=false;
+function mtRender(d){
+ mt('host').textContent=d.host||'—';mt('port').textContent=d.port||'—';
+ mt('state').textContent=mtMsg(d.state);
+ mtCan=['running','ready','refresh'].includes(d.state)&&d.items.length<d.capacity;
+ mt('items').textContent='';
+ for(const item of d.items){
+  const div=document.createElement('div'),name=document.createElement('b');
+  name.dir='auto';name.textContent=item.name;div.append(name);
+  for(const [action,label] of [['open',kiText('تلگرام','Open')],['copy',kiText('کپی لینک','Copy')],['delete',kiText('حذف','Delete')]]){
+   const b=document.createElement('button');b.type='button';b.textContent=label;
+   b.onclick=()=>mtCall(action,item.id);div.append(b);
+  }
+  mt('items').append(div);
+ }
+}
+async function mtCall(action,id){
+ if(mtBusy)return;
+ if(action==='delete'&&!confirm(kiText('دسترسی این پروکسی حذف شود؟','Delete this proxy?')))return;
+ const link=['open','copy'].includes(action);
+ const opts={method:action==='load'?'GET':action==='delete'?'DELETE':'POST',headers:{'X-Karasu-Action':'mt'},cache:'no-store'};
+ if(action==='create'){
+   const name=mt('name').value.trim();
+   if(!name){mt('notice').textContent=mtMsg('name');return}
+   opts.headers['Content-Type']='application/json';opts.body=JSON.stringify({name});
+ }
+ mtBusy=true;mt('create').disabled=true;mt('notice').textContent=kiText('لطفاً صبر کن…','Please wait…');
+ try{
+  const res=await fetch('/api/karasu-mt'+(id?'/'+encodeURIComponent(id):'')+(link?'/link':''),opts);
+  if(res.status===401){showLogin();return}
+  const data=await res.json();
+  if(!isAuthenticated)return;
+  if(!res.ok){mt('notice').textContent=mtMsg(data.detail);return}
+  mt('notice').textContent='';
+  if(link){
+    if(!data.link.startsWith('tg://proxy?'))throw Error();
+    if(action==='open')location.href=data.link;
+    else{
+      try{await navigator.clipboard.writeText(data.link);mt('notice').textContent=mtMsg('copied')}
+      catch{mt('notice').textContent=mtMsg('copyfail')}
+    }
+  }else{
+    mtRender(data);
+    if(action==='create'){mt('name').value='';mt('notice').textContent=mtMsg('saved')}
+    else if(!['ready','running'].includes(data.state))mt('notice').textContent=mtMsg(data.state);
+    else if(!mtCan)mt('notice').textContent=mtMsg('full');
+  }
+ }catch{mt('notice').textContent=mtMsg('error')}
+ finally{mtBusy=false;mt('create').disabled=!mtCan}
+}
+mt('tab').onclick=()=>{mtMode(true);mtCall('load')};
+mt('reload').onclick=()=>mtCall('load');
+mt('create').onclick=()=>mtCall('create');
+
 function kaTab(advanced){
+  mtMode(false);
   $m('general').hidden=advanced;
   $m('more').hidden=!advanced;
   $m('basic').setAttribute('aria-pressed',String(!advanced));
@@ -9215,6 +9328,9 @@ async def api_node_report_usage(request: Request):
         return {"status":"ok","updated":len(ids)}
     finally:
         db.close()
+
+import karasu_mt
+mt_service = karasu_mt.install(app,get_db,require_auth,CONFIG["port"])
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=CONFIG["port"])
