@@ -21,7 +21,7 @@ from main import (
     CONFIG,
     generate_node_token,
     COUNTRIES,
-    MAX_NODES,
+    MAX_NODES, LINKS, LINKS_LOCK, _meter,
 )
 
 
@@ -261,7 +261,7 @@ async def test_node_connection(slot: int) -> dict:
         logger.warning(f"[NODE] Slot {slot} connection failed: {e}")
         return {"ok": False, "status": "offline", "message": str(e)}
 
-async def get_usage_from_node(slot: int, uid: str) -> int | None:
+async def usage_sample(slot: int, uid: str) -> dict | None:
     """از یه نود می‌پرسه مصرف این کاربر چقدره.
     اگه نود آفلاین/خطا بود، None برمی‌گردونه."""
     node = get_node_by_slot(slot)
@@ -286,9 +286,9 @@ async def get_usage_from_node(slot: int, uid: str) -> int | None:
             )
             if r.status_code == 200:
                 data = r.json()
-                return int(data.get("used_bytes", 0))
+                return {"used_bytes":int(data["used_bytes"]), "meter_id":data.get("meter_id","")}
             elif r.status_code == 404:
-                return 0
+                return None
             else:
                 logger.warning(f"[NODE] get-usage from slot {slot} returned {r.status_code}")
                 return None
@@ -296,6 +296,10 @@ async def get_usage_from_node(slot: int, uid: str) -> int | None:
         logger.warning(f"[NODE] get-usage from slot {slot} failed: {e}")
         return None
 
+
+async def get_usage_from_node(slot,uid):
+    sample=await usage_sample(slot,uid)
+    return sample['used_bytes'] if sample else None
 
 async def fetch_all_nodes_usage(uid: str) -> int:
     """از همه نودهای فعال می‌پرسه مصرف این کاربر چقدره و جمعش رو برمی‌گردونه."""
@@ -461,6 +465,21 @@ async def sync_user_to_all_nodes(user_data: dict) -> dict:
     return results
 
 
+async def reset_one(slot,uid,rid):
+    node=get_node_by_slot(slot)
+    address=node["address"].strip().rstrip("/")
+    if not address.startswith("http"):
+        address="https://"+address
+    async with httpx.AsyncClient(timeout=5.0) as client:
+        r=await client.post(address+"/api/node/reset-usage",
+            headers={"X-Node-Token":node["api_token"]},
+            json={"uuid":uid,"reset_id":rid})
+        if r.status_code==200:
+            data=r.json()
+            if data.get("status")=="ok":
+                return {"used_bytes":int(data.get("used_bytes",0)), "meter_id":data.get("meter_id","")}
+    return None
+
 async def reset_usage_on_all_nodes(uid: str) -> dict:
     """مصرف کاربر رو روی همه نودها صفر می‌کنه."""
     results = {}
@@ -573,7 +592,7 @@ async def report_usage_to_master_loop():
                 for uid, link in LINKS.items():
                     reports.append({
                         "uuid": uid,
-                        "used_bytes": int(link.get("used_bytes", 0)),
+                        "used_bytes": int(link.get("used_bytes", 0)), "meter_id": _meter(link),
                     })
             
             if not reports:
