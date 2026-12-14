@@ -2266,6 +2266,7 @@ async def root():
 <head>
 <title>エムエディー</title>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
   *{margin:0;padding:0}
   html,body{height:100%;width:100%;overflow:hidden;background:#000}
@@ -2288,10 +2289,27 @@ async def root():
     background-size:cover;
     z-index:0;
   }
+  #intro-glow{display:none}
+  @media (orientation:portrait) and (max-width:1024px){
+    #intro-glow{
+      display:block;position:fixed;inset:0;width:100%;height:100%;
+      object-fit:cover;transform:scale(1.18);pointer-events:none;
+      filter:blur(28px) brightness(.58) saturate(.94);z-index:1;
+    }
+    #intro-video{
+      width:100%;height:auto;max-height:100%;top:50%;
+      transform:translateY(-50%);object-fit:contain;z-index:2;
+    }
+    #intro-video.soft-edges{
+      -webkit-mask-image:linear-gradient(to bottom,transparent,#000 4%,#000 96%,transparent);
+      mask-image:linear-gradient(to bottom,transparent,#000 4%,#000 96%,transparent);
+    }
+  }
 </style>
 </head>
 <body>
 <div class="fallback"></div>
+<canvas id="intro-glow" aria-hidden="true" width="128" height="72"></canvas>
 <video id="intro-video" autoplay muted loop playsinline preload="auto" webkit-playsinline>
   <source src="/client/intro.mp4" type="video/mp4">
 </video>
@@ -2300,6 +2318,44 @@ async def root():
     var v = document.getElementById('intro-video');
     if(!v) return;
 
+    // Reuse the playing video for a small, blurred portrait backdrop.
+    var glow = document.getElementById('intro-glow');
+    var portrait = window.matchMedia('(orientation:portrait) and (max-width:1024px)');
+    var timer = null, ctx = null;
+    function stopGlow(){
+      if(timer !== null) clearInterval(timer);
+      timer = null;
+    }
+    function paintGlow(){
+      if(!portrait.matches || document.hidden || v.error){stopGlow();return;}
+      if(v.readyState < 2 || !v.videoWidth || !v.videoHeight) return;
+      try {
+        if(!ctx) ctx = glow.getContext('2d');
+        if(!ctx){stopGlow();return;}
+        var h = Math.max(1,Math.min(320,Math.round(128*v.videoHeight/v.videoWidth)));
+        if(glow.height !== h) glow.height = h;
+        ctx.drawImage(v,0,0,glow.width,glow.height);
+        v.classList.toggle('soft-edges',v.videoWidth > v.videoHeight);
+      } catch(error){
+        stopGlow();
+        v.classList.remove('soft-edges');
+      }
+    }
+    function syncGlow(){
+      stopGlow();
+      if(!portrait.matches || document.hidden || v.error) return;
+      if(!v.paused && !v.ended) timer = setInterval(paintGlow,125);
+      paintGlow();
+    }
+    if(portrait.addEventListener) portrait.addEventListener('change',syncGlow);
+    else portrait.addListener(syncGlow);
+    v.addEventListener('loadeddata',syncGlow);
+    v.addEventListener('playing',syncGlow);
+    v.addEventListener('pause',stopGlow);
+    v.addEventListener('ended',stopGlow);
+    document.addEventListener('visibilitychange',syncGlow);
+    window.addEventListener('pagehide',stopGlow);
+    window.addEventListener('pageshow',syncGlow);
     var playPromise = v.play();
 
     if (playPromise !== undefined) {
@@ -2318,6 +2374,8 @@ async def root():
 
     v.addEventListener('error', function(){
       console.log('Video failed to load');
+      stopGlow();
+      glow.style.display = 'none';
       v.style.display = 'none';
     });
   })();
