@@ -868,7 +868,7 @@ async def save_db():
                 "railway_token", "notify_connections",
                 "panel_role", "panel_name", "panel_country", "panel_flag",
                 "my_api_token", "master_url", "master_token",
-                "panel_slot",
+                "panel_slot", "config_domain",
             )
             for key in settings_keys:
                 conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (key, CONFIG.get(key, "") if key!="panel_slot" else (CONFIG.get(key) or 1)))
@@ -927,7 +927,8 @@ def load_db():
             CUSTOM_ADDRESSES.remove("www.speedtest.net")
             conn.execute("DELETE FROM custom_addresses WHERE address = ?", ("www.speedtest.net",))
             conn.commit()
-        # Load settings
+        # A selected profile is local to this database.
+        CONFIG.pop("config_domain",None)
         cur = conn.execute("SELECT key, value FROM settings")
         for row in cur.fetchall():
             CONFIG[row["key"]] = (row["value"] or 1) if row["key"]=="panel_slot" else row["value"]
@@ -1334,6 +1335,16 @@ def get_domain() -> str:
         or "localhost"
     ).replace("https://", "").replace("http://", "")
     
+def _personal_hostname(value):
+    if not isinstance(value,str):return ''
+    v=value.strip().lower().rstrip('.')
+    if not 3<=len(v)<=253 or '.' not in v or v.split('.')[-1].isdigit():return ''
+    return v if all(re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?',label) for label in v.split('.')) else ''
+
+def _selected_domain():
+    item=CONFIG.get('config_domain','')
+    return _personal_hostname(item) if item and item in CUSTOM_ADDRESSES else ''
+
 def generate_vless_link(
     uuid: str,
     remark: str = "エムエムディー",
@@ -1352,8 +1363,9 @@ def generate_vless_link(
     /xhttp/{mode}/{uid}) واقعاً احراز هویت می‌کنه، نه UUID داخل هدر VLESS یا
     پسورد داخل هدر Trojan (که هیچ‌کدوم سمت سرور چک نمی‌شن) — پس برای Trojan هم
     از همون uid به‌عنوان password توی لینک استفاده می‌کنیم."""
-    domain = get_domain()
-    addr = address if address else domain
+    chosen = _selected_domain()
+    domain = chosen or get_domain()
+    addr = chosen or address or domain
 
     protocol = normalize_protocol(protocol)
     auth, transport = split_protocol(protocol)
@@ -2953,7 +2965,34 @@ async def delete_link(uid: str, _=Depends(require_auth)):
 @app.get("/api/addresses")
 async def list_addresses(_=Depends(require_auth)):
     async with CUSTOM_ADDRESSES_LOCK:
-        return {"addresses": list(CUSTOM_ADDRESSES)}
+        return {"addresses": list(CUSTOM_ADDRESSES),"config_domain":CONFIG.get("config_domain","") if _selected_domain() else ""}
+
+@app.put("/api/addresses/personal")
+async def set_personal_domain(request: Request,_=Depends(require_auth)):
+    from contextlib import closing
+    if request.headers.get('x-karasu-action')!='domain' or request.headers.get('sec-fetch-site','same-origin') not in ('same-origin','none'):
+        raise HTTPException(403,'درخواست نامعتبر')
+    body=await request.json()
+    name=body.get('address') if isinstance(body,dict) else None
+    if name!='' and not _personal_hostname(name):
+        raise HTTPException(400,'فقط نام دامنه را بدون https، پورت و مسیر وارد کن')
+    async with DB_LOCK:
+        async with CUSTOM_ADDRESSES_LOCK:
+            new_name=name
+            if name and name not in CUSTOM_ADDRESSES:
+                if body.get('add') is not True:
+                    raise HTTPException(409,'فهرست تغییر کرده، دوباره تلاش کن')
+                normalized=_personal_hostname(name)
+                new_name=next((a for a in CUSTOM_ADDRESSES if _personal_hostname(a)==normalized),normalized)
+            with closing(get_db()) as db,db:
+                if new_name:
+                    db.execute('INSERT OR IGNORE INTO custom_addresses(address) VALUES(?)',(new_name,))
+                db.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('config_domain',?)",(new_name,))
+            if new_name and new_name not in CUSTOM_ADDRESSES:
+                CUSTOM_ADDRESSES.append(new_name)
+            CONFIG['config_domain']=new_name
+    return {'ok':True,'config_domain':new_name}
+
 
 @app.post("/api/addresses")
 async def add_address(request: Request, _=Depends(require_auth)):
@@ -2974,6 +3013,7 @@ async def add_address(request: Request, _=Depends(require_auth)):
 async def delete_all_addresses(_=Depends(require_auth)):
     async with CUSTOM_ADDRESSES_LOCK:
         CUSTOM_ADDRESSES.clear()
+        CONFIG['config_domain']=''
     await save_db()
     return {"ok": True, "addresses": list(CUSTOM_ADDRESSES)}
 
@@ -2981,7 +3021,8 @@ async def delete_all_addresses(_=Depends(require_auth)):
 async def delete_address(index: int, _=Depends(require_auth)):
     async with CUSTOM_ADDRESSES_LOCK:
         if 0 <= index < len(CUSTOM_ADDRESSES):
-            CUSTOM_ADDRESSES.pop(index)
+            removed=CUSTOM_ADDRESSES.pop(index)
+            if CONFIG.get('config_domain')==removed:CONFIG['config_domain']=''
         else:
             raise HTTPException(status_code=404, detail="Address not found")
     await save_db()
@@ -3299,7 +3340,7 @@ async def generate_landing_page(link: dict, uid: str, addresses: list[str]) -> s
         flags_html = '<div class="flags-empty">پرچمی تنظیم نشده</div>'
         
     configs = links_for_all_variants(link, uid)
-    for addr in addresses:
+    for addr in ([] if _selected_domain() else addresses):
         configs.extend(links_for_all_variants(link, uid, address=addr))
         
     # ⭐ کانفیگ‌های نودها (فقط online ها)
@@ -4026,7 +4067,7 @@ async def generate_subscription_content(link: dict, uid: str, addresses: list[st
         expiry_str = f"{secs_left // 86400} Days Left"
     
     links_out = links_for_all_variants(link, uid)
-    for addr in addresses:
+    for addr in ([] if _selected_domain() else addresses):
         links_out.extend(links_for_all_variants(link, uid, address=addr))
 
     external = (link.get("external_config") or "").strip()
@@ -4042,7 +4083,9 @@ def generate_singbox_config(link: dict, uid: str, addresses: list[str]) -> str:
     """Hiddify's engine is sing-box, so give it sing-box's own native
     outbound JSON instead of the generic base64 vless list - removes any
     dependency on Hiddify's vless://-URL parser entirely."""
-    domain = get_domain()
+    chosen=_selected_domain()
+    domain=chosen or get_domain()
+    if chosen:addresses=[]
 
     def _vless_outbound(tag: str, server: str, port: int = DEFAULT_PORT) -> dict:
         return {
@@ -4205,7 +4248,9 @@ def _append_proxies_to_clash(clash_yaml: str, new_proxies: list[str]) -> str:
 
 
 async def generate_clash_config(link: dict, uid: str, addresses: list[str]) -> str:
-    domain = get_domain()
+    chosen=_selected_domain()
+    domain=chosen or get_domain()
+    if chosen:addresses=[]
     used = await get_total_usage(uid)
     limit = link["limit_bytes"]
     expires_at_str = link.get("expires_at")
@@ -6724,6 +6769,8 @@ body:not(.light-mode) #page-settings .card{background:radial-gradient(ellipse 66
     <button class="mo-close" onclick="document.getElementById('mo-addr').classList.remove('show')">✕</button>
     <div class="mo-title" data-en="ADD CLEAN IP" data-fa="افزودن آی‌پی تمیز">ADD CLEAN IP</div>
     <div class="fg"><label class="fl" data-en="IPs / Domains (one per line)" data-fa="آی‌پی‌ها (هر خط یک)">IPs / Domains</label><textarea class="fi" id="na" rows="5" placeholder="8.8.8.8&#10;example.com" style="resize:vertical;font-family:monospace"></textarea></div>
+    <label style="display:flex;align-items:center;gap:9px;cursor:pointer;font-size:14px"><input type="checkbox" id="use-personal" style="width:17px;height:17px;accent-color:#41dcb1">دامنه شخصی برای همه اینباندها</label>
+    <p style="font-size:12px;color:var(--text3);line-height:1.9">فقط یک دامنه متصل به همین پنل وارد کن. Address، Host و SNI با این دامنه ساخته می‌شوند. این گزینه آدرس نودها و کانفیگ‌های خارجی را تغییر نمی‌دهد.</p>
     <button class="btn btn-gold" onclick="addAddrs()" style="width:100%;justify-content:center;margin-top:12px;padding:12px" data-en="ADD ALL" data-fa="افزودن همه">ADD ALL</button>
   </div>
 </div>
@@ -6790,7 +6837,7 @@ let allLinks=[];
 let cf='all';
 let sData={};
 let tChart=null;
-let allAddrs=[];
+let allAddrs=[],selectedHost='';
 // Delegated lighting also works for newly rendered cards. Never capture pointers or cancel taps.
 (function karasuGlow(){
   const root=document.getElementById('dashboard-page');
@@ -8520,7 +8567,7 @@ async function loadAddrs(){
   try{
     const r=await fetch('/api/addresses');
     if(!r.ok)throw new Error();
-    const d=await r.json();allAddrs=d.addresses||[];renderAddrs();
+    const d=await r.json();allAddrs=d.addresses||[];selectedHost=d.config_domain||'';renderAddrs();
   }catch(e){}
 }
 
@@ -8528,16 +8575,33 @@ function renderAddrs(){
   const el=$m('addr-list');
   if(!el)return;
   if(!allAddrs||!allAddrs.length){el.innerHTML='<div style="color:var(--text3);font-size:12px">No addresses added</div>';return}
-  el.innerHTML=allAddrs.map((a,i)=>`<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--surface3);border:1px solid var(--border);border-radius:10px;margin-bottom:8px">
+  const info=selectedHost?'<div style="margin:0 0 12px;line-height:1.9;color:#48d9ae;overflow-wrap:anywhere">دامنه فعال <b dir="ltr">'+esc(selectedHost)+'</b> · سایر آدرس‌ها تا برداشتن تیک در ساب نمایش داده نمی‌شوند.</div>':'';
+  el.innerHTML=info+allAddrs.map((a,i)=>`<div style="display:flex;gap:10px;flex-wrap:wrap;overflow-wrap:anywhere;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--surface3);border:1px solid var(--border);border-radius:10px;margin-bottom:8px">
     <div style="display:flex;align-items:center;gap:10px">
       <span style="color:var(--gold);font-size:16px">🌐</span>
       <div><div style="font-size:14px;font-weight:600">${esc(a)}</div><div style="font-size:11px;color:var(--text3);margin-top:2px">Address #${i+1}</div></div>
     </div>
+    ${isPersonalHost(a)?`<label style="display:flex;gap:6px;align-items:center;cursor:pointer;font-size:12px;color:${a===selectedHost?'#50dfb2':'var(--text2)'}"><input aria-label="دامنه شخصی" type="checkbox" style="width:17px;height:17px;accent-color:#41dcb1" ${a===selectedHost?'checked':''} onchange="chooseDomain(this,${i})">دامنه شخصی</label>`:''}
     <button class="act-btn act-del" onclick="delAddr(${i})">${tr('del')}</button>
   </div>`).join('');
 }
 
-function showAddAddrMo(){$m('na').value='';$m('mo-addr').classList.add('show')}
+function isPersonalHost(a){
+  const parts=a.trim().replace(/\.+$/,'').split('.');
+  return parts.length>1&&!/^\d+$/.test(parts[parts.length-1])&&parts.every(p=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(p));
+}
+async function updateDomain(address,add=false){
+ const r=await fetch('/api/addresses/personal',{method:'PUT',headers:{'Content-Type':'application/json','X-Karasu-Action':'domain'},body:JSON.stringify({address,add})});
+ if(!r.ok){const d=await r.json();throw Error(d.detail||'ذخیره نشد')}
+ await Promise.all([loadAddrs(),loadLinks()]);
+ toast(address?'دامنه شخصی فعال شد':'تنظیمات عادی برگشت');
+}
+async function chooseDomain(box,i){
+ const target=box.checked?allAddrs[i]:'';
+ box.disabled=true;
+ try{await updateDomain(target)}catch(e){toast(e.message,true);await loadAddrs()}
+}
+function showAddAddrMo(){$m('use-personal').checked=false;$m('na').value='';$m('mo-addr').classList.add('show')}
 
 // ── Notifications ────────────────────────────────────────────────────────
 const NOTIF_ICONS = {update:'🔔',quota:'⚠️',expiry:'⏰',info:'ℹ️'};
@@ -8611,6 +8675,11 @@ async function updateNotifBadge(){
 
 async function addAddrs(){
   const lines=($m('na').value||'').trim().split('\n').map(l=>l.trim()).filter(l=>l);
+  if($m('use-personal').checked){
+    if(lines.length!==1||!isPersonalHost(lines[0]))return toast('فقط یک دامنه مثل panel.example.com وارد کن',true);
+    try{await updateDomain(lines[0],true);$m('mo-addr').classList.remove('show')}catch(e){toast(e.message,true)}
+    return;
+  }
   let ok=0,fail=0;
   for(const a of lines){
     if(!/^[a-zA-Z0-9\-_. ]+$/.test(a)){fail++;continue}
@@ -8629,7 +8698,7 @@ async function delAddr(i){
   try{
     const r=await fetch('/api/addresses/'+i,{method:'DELETE'});
     if(!r.ok)throw new Error();
-    toast('Deleted');await loadAddrs();
+    toast('Deleted');await Promise.all([loadAddrs(),loadLinks()]);
   }catch(e){toast('Error deleting',true)}
 }
 
@@ -8639,7 +8708,7 @@ async function delAllAddrs(){
   try{
     const r=await fetch('/api/addresses',{method:'DELETE'});
     if(!r.ok)throw new Error();
-    toast('All addresses deleted');await loadAddrs();
+    toast('All addresses deleted');await Promise.all([loadAddrs(),loadLinks()]);
   }catch(e){toast('Error deleting',true)}
 }
 
