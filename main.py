@@ -5963,7 +5963,7 @@ body:not(.light-mode) #page-settings .card{background:radial-gradient(ellipse 66
           </div>
           <div class="dash-info-divider"></div>
           <div class="dash-info-item">
-            <div class="di-label" data-en="Online · 30s" data-fa="آنلاین · ۳۰ ثانیهٔ اخیر">آنلاین · ۳۰ ثانیهٔ اخیر</div>
+            <div class="di-label" data-en="Online" data-fa="آنلاین">آنلاین</div>
             <div class="di-val" id="sv-online">—</div>
           </div>
         </div>
