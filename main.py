@@ -5752,6 +5752,62 @@ body.light-mode #page-security{--paper:#fff;--edge:#dad6e7;--dim:#666077;--fg:#2
 #page-security .ks-field #ks-notify:checked{background:var(--aqua)}
 #page-security .ks-tools select{line-height:normal}
 #page-security .ks-field input:focus-visible{outline:none}
+
+#dashboard-page .main.kp-open>div:first-child{display:none!important}
+#page-settings{max-width:1070px;margin-inline:auto;--jade:#79eac6;--iris:#caa7ff;--tint:#77edcb10}
+.light-mode #page-settings{--jade:#007456;--iris:#693ea7;--tint:#0074560d}
+.kp-wrap,.kp-pair,.kp-role{display:grid;gap:18px;grid-template-columns:minmax(300px,1fr) minmax(0,1.98fr);align-items:start}
+#page-settings .card{padding:22px;min-width:0;margin:0;border-radius:21px}
+body:not(.light-mode) #page-settings .card{background:radial-gradient(ellipse 66% 240px at 100% 0%,#251b3655,transparent),#101015;border-color:#302d3e;box-shadow:0 15px 42px #0003}
+#page-settings h3{font-size:16px;margin:0 0 16px;display:flex;align-items:center}
+#page-settings h3 svg{color:var(--iris);margin-inline-end:9px}
+#page-settings aside h3 svg,.kp-connection h3 svg{color:var(--jade)!important}
+.kp-art{margin:-22px -22px 17px;border-radius:20px 20px 0 0;background:radial-gradient(ellipse at 20% 15%,#39ffc222,transparent 60%),radial-gradient(ellipse at 90% 90%,#9e60ff27,transparent 63%),#0e1018;overflow:hidden}
+.kp-art svg{display:block}
+.kp-role{grid-template-columns:1fr;gap:10px}
+.kp-role label{display:grid;align-items:center;grid-template-columns:30px auto;row-gap:4px;border:1px solid var(--border);border-radius:13px;cursor:pointer;padding:13px;transition:background .18s}
+.kp-role input{grid-row:1/3;accent-color:var(--jade);width:16px;height:16px}
+.kp-role label.chosen{background:var(--tint);border-color:#43987f}
+.kp-role label.chosen strong,#prole-status{color:var(--jade)}
+.kp-role span,.kp-line,.kp-wrap p,#kp-pending{font-size:12px;color:var(--text2)}
+.kp-line,.kp-end,.kp-token{display:flex;align-items:center;justify-content:space-between}
+.kp-line,.kp-end,#prole-token-section h3{padding-top:17px;border-top:1px solid var(--border);margin-top:19px}
+#prole-status{padding:4px 11px;border-radius:20px;background:var(--tint)}
+.kp-pair{grid-template-columns:1fr 1fr;margin-bottom:15px}
+#page-settings .fl{display:block;font-size:12px;margin-bottom:7px}
+#page-settings :is(.fi,.fs,.btn){min-height:41px;min-width:0;border-radius:11px}
+#page-settings .fi,#page-settings .fs{width:100%;min-width:0;min-height:42px;border-radius:11px}
+.kp-country{position:relative;direction:ltr}
+#page-settings .kp-country select{padding-left:50px}
+#kp-flag{position:absolute;top:50%;left:13px;transform:translateY(-50%);pointer-events:none}
+#kp-flag img{width:25px;height:17px;display:block;border-radius:4px}
+.kp-token input{flex:1}
+#page-settings .btn{padding:10px 15px;border-radius:11px;justify-content:center}
+.kp-token button{margin-inline-start:8px}
+.kp-wrap p{margin:9px 0 0}
+#kp-pending{color:var(--iris)}
+#page-settings #prole-save-btn{margin-inline-start:auto;background:linear-gradient(110deg,#76ecc5,#a0e5d9);color:#08261f;font-weight:800}
+#prole-save-btn svg{margin-inline-end:5px}
+#page-settings #prole-save-btn:disabled{opacity:.55}
+@media(max-width:860px){.kp-wrap{grid-template-columns:100%}.kp-role{grid-template-columns:1fr 1fr}.kp-art svg{height:128px}}
+@media(max-width:560px){.kp-pair{grid-template-columns:100%}#page-settings .card{padding:16px}.kp-art{margin:-16px -16px 12px}.kp-role label{padding:9px;grid-template-columns:22px auto}.kp-token,.kp-end{flex-wrap:wrap}.kp-token input{flex:1 0 100%;margin-bottom:10px}.kp-token button{margin:0}.kp-end button{width:100%}#kp-pending{margin-bottom:8px}}
+@media(min-width:861px){
+#page-settings .kp-wrap{grid-template-columns:100%;gap:15px}
+#page-settings aside.card{display:grid;grid-template-columns:33% 1fr auto;grid-template-rows:auto 1fr;column-gap:16px;align-items:center;padding:0;overflow:hidden}
+.kp-art{grid-column:1;grid-row:1/3;margin:0;border-radius:0;height:100%}
+.kp-art svg{height:159px}
+#page-settings aside h3{grid-row:1;grid-column:2;margin:15px 0 0}
+.kp-line{grid-row:1;grid-column:3;padding:0;margin:15px 0 0;margin-inline-end:22px;border:none}
+#prole-status{margin-inline-start:10px}
+.kp-role{grid-row:2;grid-column:2/4;grid-template-columns:1fr 1fr;margin-inline-end:22px}
+#page-settings .kp-wrap>div.card{padding:18px 22px}
+#page-settings .kp-wrap>div h3{margin-bottom:12px}
+.kp-pair{margin-bottom:12px}
+.kp-end,#prole-token-section h3{margin-top:14px;padding-top:14px}
+#prole-token-section .kp-connection{display:grid;grid-template-columns:2fr 1fr;column-gap:18px;align-items:end}
+.kp-connection .kp-pair{margin:0}
+.kp-connection h3{grid-column:1/-1}
+}
 </style>
 </head>
 <body>
@@ -6089,127 +6145,25 @@ body.light-mode #page-security{--paper:#fff;--edge:#dad6e7;--dim:#666077;--fg:#2
 <option value="" data-fa="همه رویدادها" data-en="All events">همه رویدادها</option><option value="INFO" data-fa="اطلاعات" data-en="Info">اطلاعات</option><option value="WARNING" data-fa="هشدار" data-en="Warnings">هشدار</option><option value="ERROR" data-fa="خطا" data-en="Errors">خطا</option><option value="DEBUG" data-fa="اشکال‌زدایی" data-en="Debug">اشکال‌زدایی</option></select><button id="ks-pause" class="ks-btn"></button><button id="ks-size" class="ks-btn"></button></div></div><div id="log-container"></div></div>
 </section>
 <section class="page" id="page-settings">
-      <div class="page-header"><div><div class="page-title" data-en="Settings" data-fa="تنظیمات">Settings</div><div class="page-sub" data-en="Railway Permanent Database & Preferences" data-fa="دیتابیس دائمی Railway و تنظیمات">Railway Permanent Database & Preferences</div></div></div>
-
-        <!-- Panel Role & Node Settings -->
-      <div class="card" style="border:1px solid rgba(96,165,250,0.3);margin-bottom:14px">
-        <div class="card-hd">
-          <div class="card-title" style="color:var(--gold)">🌐 <span data-en="Panel Role & Node Settings" data-fa="نقش پنل و تنظیمات نود">نقش پنل و تنظیمات نود</span></div>
-          <span id="prole-status" style="font-size:11px;color:var(--text3)">-</span>
-        </div>
-        <div style="font-size:11px;color:var(--text3);margin-bottom:12px;line-height:1.6" data-en="Choose whether this panel acts as a Master (central) or as a Node (Slave). If Node, copy the API token and enter it in the Master panel." data-fa="انتخاب کنید که این پنل به عنوان Master (مرکزی) یا Node (نود) عمل کند. اگر نود، توکن API را کپی کرده و در پنل Master وارد کنید.">
-          انتخاب کنید که این پنل به عنوان Master (مرکزی) یا Node (نود) عمل کند. اگر نود، توکن API را کپی کرده و در پنل Master وارد کنید.
-        </div>
-
-        <!-- Role Selector -->
-        <div class="fg">
-          <label class="fl" data-en="Panel Role" data-fa="نقش پنل">نقش پنل</label>
-          <div style="display:flex;gap:10px;margin-top:6px">
-            <label style="display:flex;align-items:center;gap:8px;padding:10px 14px;border:1px solid var(--border);border-radius:10px;cursor:pointer;flex:1;transition:all .2s" id="prole-master-label">
-              <input type="radio" name="panel_role" value="master" id="prole-master" style="accent-color:var(--gold)">
-              <span style="font-weight:700">🔑 Master</span>
-              <span style="font-size:10px;color:var(--text3)" data-en="(Central)" data-fa="(مرکزی)">(مرکزی)</span>
-            </label>
-            <label style="display:flex;align-items:center;gap:8px;padding:10px 14px;border:1px solid var(--border);border-radius:10px;cursor:pointer;flex:1;transition:all .2s" id="prole-slave-label">
-              <input type="radio" name="panel_role" value="slave" id="prole-slave" style="accent-color:var(--gold)">
-              <span style="font-weight:700">🖥️ Node</span>
-              <span style="font-size:10px;color:var(--text3)" data-en="(Slave)" data-fa="(نود)">(نود)</span>
-            </label>
-          </div>
-        </div>
-
-        <!-- Panel Name -->
-        <div class="fg">
-          <label class="fl" data-en="Panel Name" data-fa="نام پنل">نام پنل</label>
-          <input class="fi" type="text" id="prole-name" placeholder="e.g. Netherlands-1">
-        </div>
-
-        <!-- Panel Country -->
-        <div class="fg">
-          <label class="fl" data-en="Country / Flag" data-fa="کشور / پرچم">کشور / پرچم</label>
-          <select class="fs" id="prole-country">
-            <option value="">Loading countries...</option>
-          </select>
-        </div>
-
-        <!-- API Token -->
-        <div class="fg" id="prole-token-section">
-                <!-- Master Settings (فقط وقتی Node انتخاب شده) -->
-        <div class="fg" id="prole-master-section" style="display:none">
-          <div style="border:1px solid var(--border);border-radius:10px;padding:12px;margin-top:8px">
-            <div style="font-weight:700;margin-bottom:10px;color:var(--gold)">🔗 اتصال به پنل Master</div>
-            
-            <div class="fg">
-              <label class="fl">Slot این پنل</label>
-              <select class="fs" id="prole-slot">__SLOT_OPTIONS__</select>
-              <div style="font-size:10px;color:var(--text3);margin-top:4px">توی پنل Master، توی کدوم اسلات قرار داری؟</div>
-            </div>
-            
-            <div class="fg">
-              <label class="fl">آدرس پنل Master</label>
-              <input class="fi" type="text" id="prole-master-url" placeholder="https://hl-panel.up.railway.app" style="font-family:monospace;font-size:12px">
-            </div>
-            
-            <div class="fg">
-              <label class="fl">توکن Master</label>
-              <input class="fi" type="text" id="prole-master-token" placeholder="nd_xxxxxxxxxxxxxxxxx" style="font-family:monospace;font-size:12px">
-              <div style="font-size:10px;color:var(--text3);margin-top:4px">از پنل Master → تنظیمات → نقش پنل → کپی توکن</div>
-            </div>
-          </div>
-        </div>
-          <label class="fl" data-en="API Token (for Master to connect)" data-fa="توکن API (برای اتصال مستر)">توکن API (برای اتصال مستر)</label>
-          <div style="display:flex;gap:8px;align-items:stretch">
-            <input class="fi" type="text" id="prole-token" readonly style="flex:1;font-family:monospace;font-size:11px;background:var(--surface3)">
-            <button class="btn btn-ghost btn-sm" onclick="copyPanelToken()" id="prole-copy-btn" style="white-space:nowrap">📋 <span data-en="Copy" data-fa="کپی">کپی</span></button>
-            <button class="btn btn-danger btn-sm" onclick="regeneratePanelToken()" id="prole-regen-btn" style="white-space:nowrap">🔄 <span data-en="Regen" data-fa="جدید">جدید</span></button>
-          </div>
-          <div style="font-size:10px;color:var(--red);margin-top:6px;line-height:1.5" data-en="⚠️ Keep this token secret. Only share it with your Master panel." data-fa="⚠️ این توکن رو مخفی نگه دار. فقط با پنل Master به اشتراک بذار.">
-            ⚠️ این توکن رو مخفی نگه دار. فقط با پنل Master به اشتراک بذار.
-          </div>
-        </div>
-
-        <!-- Save Button -->
-        <button class="btn btn-gold" onclick="savePanelRole()" style="width:100%;justify-content:center;margin-top:8px" id="prole-save-btn">
-          💾 <span data-en="Save Panel Settings" data-fa="ذخیره تنظیمات پنل">ذخیره تنظیمات پنل</span>
-        </button>
-      </div>
-   
-      <!-- Permanent Database -->
-      <div class="card" style="border:1px solid rgba(129,140,248,0.25)">
-        <div class="card-hd">
-          <div class="card-title" style="color:#818cf8">💾 <span data-en="Permanent Database" data-fa="دیتابیس دائمی">Permanent Database</span></div>
-          <span id="rdb-status" style="font-size:11px;color:var(--text3)">-</span>
-        </div>
-        <div style="font-size:11px;color:var(--text3);margin-bottom:12px;line-height:1.5" data-en="Connect to Railway, select a project and ensure a persistent volume at /data exists for permanent storage." data-fa="به Railway متصل شوید، یک پروژه انتخاب کنید و مطمئن شوید یک volume پایدار در مسیر /data وجود دارد.">
-          Connect to Railway, select a project and ensure a persistent volume at /data exists for permanent storage.
-        </div>
-        <div class="fg">
-          <label class="fl" data-en="Railway Token" data-fa="توکن Railway">Railway Token</label>
-          <div style="display:flex;gap:8px">
-            <input class="fi" type="password" id="rw-token" placeholder="rly_..." style="flex:1">
-            <button class="btn btn-ghost btn-sm" onclick="fetchRailwayProjects()" id="rw-fetch-btn" data-en="Fetch" data-fa="دریافت">Fetch</button>
-          </div>
-        </div>
-        <div class="fg">
-          <label class="fl" data-en="Project" data-fa="پروژه">Project</label>
-          <select class="fs" id="rw-project" disabled>
-            <option value="" data-en="-- Select a project --" data-fa="-- پروژه را انتخاب کنید --">-- Select a project --</option>
-          </select>
-        </div>
-        <div class="fg" id="rw-volume-info" style="display:none">
-          <div style="display:flex;align-items:center;gap:10px;padding:12px;border-radius:8px;border:1px solid var(--border)" id="rw-volume-box">
-            <span id="rw-volume-icon" style="font-size:20px">❓</span>
-            <div>
-              <div id="rw-volume-title" style="font-weight:600;font-size:13px">-</div>
-              <div id="rw-volume-desc" style="font-size:11px;color:var(--text3);margin-top:2px">-</div>
-            </div>
-            <button class="btn btn-gold btn-sm" id="rw-create-btn" style="margin-left:auto;display:none" onclick="createRailwayVolume()" data-en="Create Volume" data-fa="ایجاد Volume">Create Volume</button>
-          </div>
-        </div>
-      </div>
-
-      
-    </section>
+<div class="page-header"><div class="page-title"><span data-fa="تنظیمات پنل" data-en="Panel settings">تنظیمات پنل</span></div><img id="kp-logo" width="54" height="45" alt=""></div>
+<div class="kp-wrap">
+<aside class="card"><div class="kp-art"><svg viewBox="0 0 360 176" width="100%" height="176" aria-hidden="true"><defs><linearGradient id="kpedge" x1="0" x2="1" y2=".7"><stop stop-color="#6effcb"/><stop offset="1" stop-color="#b189ff"/></linearGradient><radialGradient id="kpsph" cx=".28" cy=".2" r=".9"><stop stop-color="#194a46"/><stop offset=".72" stop-color="#16172d"/><stop offset="1" stop-color="#412c68"/></radialGradient></defs><g transform="translate(180 88)" stroke="url(#kpedge)" fill="none"><circle r="70" fill="url(#kpsph)"/><g transform="rotate(-22)" opacity=".48" stroke-width=".75"><ellipse rx="16" ry="70"/><ellipse rx="33" ry="70"/><ellipse rx="48" ry="70"/><ellipse rx="60" ry="70"/><ellipse rx="67" ry="70"/><ellipse cy="-60" rx="36.1" ry="4"/><ellipse cy="-48" rx="51.0" ry="4"/><ellipse cy="-36" rx="60.0" ry="4"/><ellipse cy="-24" rx="65.8" ry="4"/><ellipse cy="-12" rx="69.0" ry="4"/><ellipse cy="0" rx="70.0" ry="4"/><ellipse cy="12" rx="69.0" ry="4"/><ellipse cy="24" rx="65.8" ry="4"/><ellipse cy="36" rx="60.0" ry="4"/><ellipse cy="48" rx="51.0" ry="4"/><ellipse cy="60" rx="36.1" ry="4"/></g><g transform="rotate(-14)"><ellipse rx="152" ry="32" stroke-opacity=".33"/><path d="M-152 0a152 32 0 0 0 304 0" stroke-width="1.4"/><ellipse rx="123" ry="41" stroke-dasharray="2 5" opacity=".67"/></g><g stroke="none" fill="#6affcc"><circle cx="-113" cy="50" r="9" opacity=".16"/><circle cx="-113" cy="50" r="3.5"/></g><g stroke="none" fill="#c7a0ff"><circle cx="134" cy="-18" r="9" opacity=".16"/><circle cx="134" cy="-18" r="3.5"/></g><g stroke="none" fill="#c8a5ff"><circle cx="56" cy="-42" r="9" opacity=".16"/><circle cx="56" cy="-42" r="3.5"/></g><g stroke="none" fill="#65e9c0"><circle cx="-55" cy="-28" r="9" opacity=".16"/><circle cx="-55" cy="-28" r="3.5"/></g></g></svg></div>
+<h3><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18v6H3zM3 14h18v6H3zM6 8h1M6 17h1"/></svg><span data-fa="نقش پنل" data-en="Panel role">نقش پنل</span></h3>
+<div class="kp-role"><label><input type="radio" name="panel_role" value="master" id="prole-master"><strong>Master</strong><span data-fa="پنل مرکزی" data-en="Central panel">پنل مرکزی</span></label><label><input type="radio" name="panel_role" value="slave" id="prole-slave"><strong>Node</strong><span data-fa="نود متصل به پنل مرکزی" data-en="Managed node">نود متصل به پنل مرکزی</span></label></div>
+<div class="kp-line"><span data-fa="نقش ذخیره‌شده" data-en="Saved role">نقش ذخیره‌شده</span><b id="prole-status">—</b></div></aside>
+<div class="card"><h3><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 7l9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5"/></svg><span data-fa="مشخصات پنل" data-en="Panel details">مشخصات پنل</span></h3>
+<div class="kp-pair"><div><label class="fl" for="prole-name"><span data-fa="نام پنل" data-en="Panel name">نام پنل</span></label><input class="fi" id="prole-name" maxlength="50" type="text" placeholder="Netherlands-1" dir="ltr" autocomplete="off" spellcheck="false"></div><div><label class="fl" for="prole-country"><span data-fa="کشور / پرچم" data-en="Country / flag">کشور / پرچم</span></label><div class="kp-country"><i id="kp-flag"></i><select class="fs" id="prole-country"><option value="">…</option></select></div></div></div>
+<div id="prole-token-section" style="display:none"><div class="kp-connection">
+<h3><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8 16l8-8M10 5l2-2a6 6 0 0 1 9 8l-3 3M6 10l-3 3a6 6 0 0 0 9 8l2-2"/></svg><span data-fa="اتصال به پنل مرکزی" data-en="Master connection">اتصال به پنل مرکزی</span></h3>
+<div class="kp-pair"><div><label class="fl" for="prole-slot"><span data-fa="جایگاه نود در پنل مرکزی" data-en="Node slot">جایگاه نود در پنل مرکزی</span></label><select class="fs" id="prole-slot">__SLOT_OPTIONS__</select></div><div><label class="fl" for="prole-master-url"><span data-fa="آدرس پنل مرکزی" data-en="Master URL">آدرس پنل مرکزی</span></label><input class="fi" id="prole-master-url" type="text" placeholder="https://panel.example.com" dir="ltr" autocomplete="off" spellcheck="false"></div></div>
+<div><label class="fl" for="prole-master-token"><span data-fa="توکن پنل مرکزی" data-en="Master token">توکن پنل مرکزی</span></label><input class="fi" id="prole-master-token" type="password" placeholder="" dir="ltr" autocomplete="off" spellcheck="false"></div></div>
+<h3><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M10 15a7 7 0 1 1 4 4L9 24H3v-6zM16 9h.5"/></svg><span data-fa="توکن این نود" data-en="Node API token">توکن این نود</span></h3>
+<div class="kp-token"><input class="fi" type="password" dir="ltr" id="prole-token" readonly autocomplete="off" aria-label="Node API token">
+<button class="btn btn-ghost" id="prole-copy-btn" onclick="copyPanelToken()"><span data-fa="کپی" data-en="Copy">کپی</span></button>
+<button class="btn btn-danger" id="prole-regen-btn" onclick="regeneratePanelToken()"><span data-fa="توکن جدید" data-en="Regenerate">توکن جدید</span></button></div>
+<p><span data-fa="این توکن را فقط در پنل مرکزی وارد کنید." data-en="Use this token only on the central panel.">این توکن را فقط در پنل مرکزی وارد کنید.</span></p></div>
+<div class="kp-end"><span id="kp-pending" hidden><span data-fa="تغییرات ذخیره نشده" data-en="Unsaved changes">تغییرات ذخیره نشده</span></span><button class="btn btn-gold" onclick="savePanelRole()" id="prole-save-btn" disabled><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 12l4 4L20 5"/></svg><span data-fa="ذخیره تنظیمات پنل" data-en="Save panel settings">ذخیره تنظیمات پنل</span></button></div>
+</div></div></section>
 
   </main>
 </div>
@@ -7029,6 +6983,7 @@ const userAnalytics=(()=>{
 })();
 
 function switchPage(id){
+  $m('page-settings').parentElement.classList.toggle('kp-open',id==='settings');
   $m('page-traffic').parentElement.classList.toggle('ua-open',id==='traffic');
   if(id==='inbounds'&&!kiWatching)kiRefresh();
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
@@ -7525,10 +7480,6 @@ async function loadSettings(){
       $m('ks-load').textContent='';
       $m('tg-token').value=d.telegram_token||'';
       $m('tg-admin-id').value=d.telegram_admin_id||'';
-      if($m('rw-tg-token'))$m('rw-tg-token').value=d.telegram_token||'';
-      if($m('rw-tg-admin'))$m('rw-tg-admin').value=d.telegram_admin_id||'';
-      if($m('rw-token'))$m('rw-token').value=d.railway_token||'';
-      if($m('rw-tg-notify-conn'))$m('rw-tg-notify-conn').checked=!!d.notify_connections;
     }
   }catch(e){}finally{
     if($m('ks-save').disabled)$m('ks-load').textContent=kiText('دریافت تنظیمات انجام نشد','Settings unavailable');
@@ -7545,18 +7496,6 @@ async function saveSettings(){
    toast(kiText('تنظیمات تلگرام ذخیره شد','Telegram settings saved'));ksUI.poll()
  }catch(e){toast(kiText('ذخیره انجام نشد','Save failed'),true)}
  finally{b.disabled=!isAuthenticated}
-}
-
-async function saveAllSettings(){
-  const tok=($m('rw-tg-token')?.value||'').trim();
-  const adm=($m('rw-tg-admin')?.value||'').trim();
-  const rwt=($m('rw-token')?.value||'').trim();
-  const notifyConn=!!($m('rw-tg-notify-conn')?.checked);
-  try{
-    const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({telegram_token:tok,telegram_admin_id:adm,railway_token:rwt,notify_connections:notifyConn})});
-    if(r.ok)toast('All settings saved');
-    else toast('Failed to save settings',true);
-  }catch(e){toast('Error saving settings',true)}
 }
 
 // ── Node Management ─────────────────────────────────────────────────────
@@ -7691,7 +7630,7 @@ const knView=(()=>{
  }
  get('world').addEventListener('click',jump);
  get('world').addEventListener('keydown',e=>{if(e.key==='Enter')jump(e)});
- return {update(d){snapshot=d;get('note').textContent='';draw()},draw,flag,
+ return {update(d){snapshot=d;get('note').textContent='';draw()},draw,flag,countries:places,
    error(){get('note').textContent=txt('دریافت وضعیت نودها انجام نشد.','Could not refresh node status.')}};
 })();
 
@@ -7903,79 +7842,53 @@ switchPage = function(id){
 };
 
 // ── Panel Role & Node Settings ─────────────────────────────────────────
-let panelCountries = [];
-
+const kpRoot=$m('page-settings'),kpField=k=>$m('prole-'+k);
+$m('kp-logo').src=document.querySelector('link[rel=icon]').href;
+for(const [code,info] of Object.entries(knView.countries)){
+  kpField('country').add(new Option(info.name,code));
+}
+kpField('country').remove(0);
+let kpSaved='';
+function kpSnapshot(){
+ return JSON.stringify(Array.from(kpRoot.querySelectorAll('input:not([readonly]),select'),e=>e.type==='radio'?e.checked:e.value));
+}
+function kpPending(){
+ $m('kp-pending').hidden=!kpSaved||kpSaved===kpSnapshot();
+}
+function kpRefresh(){
+ const node=kpField('slave').checked;
+ kpField('token-section').style.display=node?'':'none';
+ kpRoot.querySelectorAll('.kp-role label').forEach(el=>el.classList.toggle('chosen',el.querySelector('input').checked));
+ $m('kp-flag').innerHTML=knView.flag(kpField('country').value);
+ kpPending();
+}
+function kpRecord(role,snapshot){
+ kpSaved=snapshot;
+ kpField('status').textContent=role==='slave'?'Node':'Master';
+ kpRefresh();
+}
+kpRoot.addEventListener('input',kpPending);
+kpRoot.addEventListener('change',kpRefresh);
 async function loadPanelRole(){
-  try{
-    const r = await fetch('/api/panel/role');
-    if(!r.ok) return;
-    const d = await r.json();
-    
-    if(d.panel_role === 'slave'){
-      $m('prole-slave').checked = true;
-    }else{
-      $m('prole-master').checked = true;
-    }
-    
-    $m('prole-name').value = d.panel_name || '';
-    
-    await loadCountriesList();
-    $m('prole-country').value = d.panel_country || 'nl';
-    
-    $m('prole-token').value = d.my_api_token || '';
-    
-    // ⭐ فیلدهای Master
-    if($m('prole-slot')) $m('prole-slot').value = d.panel_slot || 1;
-    if($m('prole-master-url')) $m('prole-master-url').value = d.master_url || '';
-    if($m('prole-master-token')) $m('prole-master-token').value = d.master_token || '';
-    
-    toggleTokenSection(d.panel_role);
-    
-    $m('prole-status').textContent = d.panel_role === 'master' ? '🔑 Master' : '🖥️ Node';
-    $m('prole-status').style.color = d.panel_role === 'master' ? 'var(--gold)' : 'var(--green)';
-    
-  }catch(e){
-    console.error('Error loading panel role:', e);
-  }
+ kpField('save-btn').disabled=true;
+ try{
+  const r=await fetch('/api/panel/role');
+  if(!r.ok)throw Error();
+  const d=await r.json();
+  kpField(d.panel_role==='slave'?'slave':'master').checked=true;
+  kpField('name').value=d.panel_name||'';
+  kpField('country').value=d.panel_country||'nl';
+  kpField('token').value=d.my_api_token||'';
+  kpField('slot').value=d.panel_slot||1;
+  kpField('master-url').value=d.master_url||'';
+  kpField('master-token').value=d.master_token||'';
+  kpRecord(d.panel_role,kpSnapshot());
+  kpField('save-btn').disabled=false;
+ }catch(e){kpField('status').textContent=kiText('خطا در دریافت','Load failed')}
 }
-
-async function loadCountriesList(){
-  if(panelCountries.length > 0) return;
-  try{
-    const r = await fetch('/api/countries');
-    if(!r.ok) return;
-    const d = await r.json();
-    panelCountries = d.countries || [];
-    
-    const sel = $m('prole-country');
-    sel.innerHTML = panelCountries.map(c => 
-      `<option value="${c.code}">${c.flag} ${c.name}</option>`
-    ).join('');
-  }catch(e){
-    console.error('Error loading countries:', e);
-  }
-}
-
-function toggleTokenSection(role){
-  const tokenSection = $m('prole-token-section');
-  const masterSection = $m('prole-master-section');
-  if(!tokenSection) return;
-  if(role === 'slave'){
-    tokenSection.style.display = '';
-    if(masterSection) masterSection.style.display = '';
-  }else{
-    tokenSection.style.display = 'none';
-    if(masterSection) masterSection.style.display = 'none';
-  }
-}
-
-document.addEventListener('change', function(e){
-  if(e.target.name === 'panel_role'){
-    toggleTokenSection(e.target.value);
-  }
-});
 
 async function savePanelRole(){
+  const submitted=kpSnapshot();
   const role = document.querySelector('input[name="panel_role"]:checked')?.value || 'master';
   const name = $m('prole-name').value.trim();
   const country = $m('prole-country').value;
@@ -8017,8 +7930,7 @@ async function savePanelRole(){
     loadNodes();
     toast(`✅ ذخیره شد: ${d.panel_flag} ${d.panel_name} (${role})`);
     
-    $m('prole-status').textContent = role === 'master' ? '🔑 Master' : '🖥️ Node';
-    $m('prole-status').style.color = role === 'master' ? 'var(--gold)' : 'var(--green)';
+    kpRecord(role,submitted);
     
   }catch(e){
     toast(e.message || 'خطا در ذخیره', true);
@@ -8063,95 +7975,6 @@ async function regeneratePanelToken(){
     toast('خطا در تولید توکن', true);
   }
 }
-
-// ── Railway / Permanent Database ──────────────────────────────────────────
-
-async function fetchRailwayProjects(){
-  const token=$m('rw-token').value.trim();
-  if(!token){toast('Enter your Railway token first',true);return}
-  const btn=$m('rw-fetch-btn');
-  const sel=$m('rw-project');
-  btn.disabled=true;btn.textContent='Loading...';
-  sel.disabled=true;sel.innerHTML='<option>Loading...</option>';
-  $m('rw-volume-info').style.display='none';
-  try{
-    const r=await fetch('/api/railway/projects',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})});
-    if(!r.ok)throw new Error((await r.json()).detail||'Error');
-    const d=await r.json();
-    sel.innerHTML='<option value="">-- Select a project --</option>'+d.projects.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
-    sel.disabled=false;
-    toast('Found '+d.projects.length+' project(s)');
-  }catch(e){toast(e.message||'Failed to fetch projects',true);sel.innerHTML='<option value="">Error loading</option>'}
-  finally{btn.disabled=false;btn.textContent=btn.getAttribute('data-'+lang)||'Fetch'}
-}
-
-async function checkRailwayVolume(){
-  const token=$m('rw-token').value.trim();
-  const pid=$m('rw-project').value;
-  if(!token||!pid){toast('Select a project first',true);return}
-  const info=$m('rw-volume-info');
-  const icon=$m('rw-volume-icon');
-  const title=$m('rw-volume-title');
-  const desc=$m('rw-volume-desc');
-  const cbtn=$m('rw-create-btn');
-  info.style.display='';icon.textContent='⏳';title.textContent='Checking...';desc.textContent='';cbtn.style.display='none';
-  try{
-    const r=await fetch('/api/railway/volume-status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,project_id:pid})});
-    if(!r.ok)throw new Error((await r.json()).detail||'Error');
-    const d=await r.json();
-    const hasData=d.has_data_volume;
-    if(hasData){
-      icon.textContent='✅';icon.style.color='var(--green)';
-      title.textContent='Volume at /data exists!';
-      const v=d.volumes.find(x=>x.path==='data'||x.path==='/data')||d.volumes[0];
-      desc.textContent=(v?'ID: '+v.id+' | Name: '+v.name+' | State: '+v.state:'');
-      cbtn.style.display='none';
-      $m('rdb-status').textContent='✅ Active';$m('rdb-status').style.color='var(--green)';
-    }else{
-      // No volume found - create it automatically, no manual click needed.
-      icon.textContent='⏳';title.textContent='No volume found, creating one automatically...';desc.textContent='';
-      $m('rdb-status').textContent='⏳ Creating...';$m('rdb-status').style.color='var(--gold)';
-      await createRailwayVolume(true);
-    }
-  }catch(e){toast(e.message||'Failed to check',true);info.style.display='none'}
-}
-
-async function createRailwayVolume(silent){
-  const token=$m('rw-token').value.trim();
-  const pid=$m('rw-project').value;
-  if(!token||!pid){toast('Select a project first',true);return}
-  const icon=$m('rw-volume-icon');
-  const title=$m('rw-volume-title');
-  const desc=$m('rw-volume-desc');
-  const cbtn=$m('rw-create-btn');
-  cbtn.disabled=true;cbtn.textContent='Creating...';
-  try{
-    const r=await fetch('/api/railway/create-volume',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,project_id:pid})});
-    if(!r.ok)throw new Error((await r.json()).detail||'Error');
-    if(!silent)toast('Volume created successfully!');
-    else toast('/data volume created automatically');
-    icon.textContent='✅';icon.style.color='var(--green)';
-    title.textContent='Volume at /data created!';
-    desc.textContent='It may take a few seconds to finish provisioning.';
-    cbtn.style.display='none';
-    $m('rdb-status').textContent='✅ Active';$m('rdb-status').style.color='var(--green)';
-  }catch(e){
-    icon.textContent='❌';icon.style.color='var(--red)';
-    title.textContent='No volume at /data found';
-    desc.textContent=e.message||'Failed to auto-create volume. Click below to retry.';
-    cbtn.style.display='';
-    $m('rdb-status').textContent='❌ Missing';$m('rdb-status').style.color='var(--red)';
-    toast(e.message||'Failed to create volume',true);
-  }
-  finally{cbtn.disabled=false;cbtn.textContent=cbtn.getAttribute('data-'+lang)||'Create Volume'}
-}
-
-// Auto-check volume when project selection changes
-document.addEventListener('change',function(e){
-  if(e.target.id==='rw-project'&&e.target.value){
-    checkRailwayVolume();
-  }
-});
 
 // A lightweight refresh for rings only. A failed read is never displayed as 0%.
 let krMeterTimer, krMeterExpiry, krMeterFetch, krMeterSample=null;
