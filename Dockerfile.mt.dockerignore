@@ -1,0 +1,10 @@
+.git
+**/__pycache__
+**/*.pyc
+.env
+.env.*
+**/*.db
+**/*.db-*
+secret.key
+panel_db.json*
+.venv
