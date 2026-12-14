@@ -128,28 +128,12 @@ async def check_github_latest(force: bool = False) -> dict:
     return {"tag": new_tag, "url": new_url, "checked_at": now}
 
 async def usage_cache_updater_loop():
-    """هر ۱۵ ثانیه، مصرف همه کاربرا رو از نودها می‌گیره و cache رو آپدیت می‌کنه."""
-    await asyncio.sleep(15)  # تأخیر اولیه
     while True:
         try:
-            uids = list(LINKS.keys())
-            # برای هر کاربر، به‌صورت موازی از همه نودها بپرس
-            for uid in uids[:100]:  # حداکثر ۱۰۰ کاربر
-                try:
-                    from nodes import fetch_all_nodes_usage
-                    node_total = await asyncio.wait_for(
-                        fetch_all_nodes_usage(uid),
-                        timeout=15.0
-                    )
-                    _node_usage_cache[uid] = (node_total, time.time())
-                    logger.debug(f"[USAGE-CACHE] Updated cache for {uid[:8]}: {node_total} bytes")
-                except asyncio.TimeoutError:
-                    logger.warning(f"[USAGE-CACHE] Timeout for {uid[:8]}")
-                except Exception as e:
-                    logger.debug(f"[USAGE-CACHE] Failed for {uid[:8]}: {e}")
-        except Exception as e:
-            logger.error(f"[USAGE-CACHE] Loop error: {e}")
-        await asyncio.sleep(15)  # هر ۱۵ ثانیه
+            await _refresh_usage()
+        except Exception:
+            logger.exception("Usage refresh failed")
+        await asyncio.sleep(30)
 
 async def github_check_loop():
     """Background task: check GitHub every 60 seconds for new releases."""
@@ -776,6 +760,8 @@ def init_db():
     # Migrate older DBs created before protocol/fingerprint/alpn/port existed
     existing_cols = {row["name"] for row in conn.execute("PRAGMA table_info(links)").fetchall()}
     for col, ddl in (
+        ("meter_id", "ALTER TABLE links ADD COLUMN meter_id TEXT DEFAULT ''"),
+        ("valid_from", "ALTER TABLE links ADD COLUMN valid_from TEXT"),
         ("protocol", "ALTER TABLE links ADD COLUMN protocol TEXT DEFAULT 'vless-ws'"),
         ("fingerprint", "ALTER TABLE links ADD COLUMN fingerprint TEXT DEFAULT 'chrome'"),
         ("alpn", "ALTER TABLE links ADD COLUMN alpn TEXT DEFAULT ''"),
@@ -796,6 +782,11 @@ def init_db():
         AUTH["password_hash"] = row["password_hash"]
     conn.close()
     migrate_json_to_sqlite()
+    db=get_db()
+    try:
+        _setup_usage(db)
+    finally:
+        db.close()
 
 def migrate_json_to_sqlite():
     json_file = "panel_db.json"
@@ -858,13 +849,13 @@ async def save_db():
                     variants = sanitize_variants(link.get("variants"))
                     legacy_protocol, legacy_fp, legacy_alpn = variants_to_legacy(variants)
                     conn.execute("""
-                        INSERT OR REPLACE INTO links (uuid, label, limit_bytes, used_bytes, max_connections, created_at, active, expires_at, protocol, fingerprint, alpn, port, variants_json, external_config)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        INSERT OR REPLACE INTO links (uuid, label, limit_bytes, used_bytes, max_connections, created_at, active, expires_at, protocol, fingerprint, alpn, port, variants_json, external_config, meter_id, valid_from)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, (uid, link["label"], link["limit_bytes"], link["used_bytes"],
                           link.get("max_connections", 0), link["created_at"],
                           1 if link.get("active", True) else 0, link.get("expires_at"),
                           legacy_protocol, legacy_fp, legacy_alpn, link.get("port", DEFAULT_PORT),
-                          json.dumps(variants), link.get("external_config", "")))
+                          json.dumps(variants), link.get("external_config", ""), _meter(link), link.get("valid_from")))
             # Save addresses
             async with CUSTOM_ADDRESSES_LOCK:
                 conn.execute("DELETE FROM custom_addresses")
@@ -879,14 +870,16 @@ async def save_db():
                 "panel_slot",
             )
             for key in settings_keys:
-                conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (key, CONFIG.get(key, "")))
+                conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (key, CONFIG.get(key, "") if key!="panel_slot" else (CONFIG.get(key) or 1)))
             conn.commit()
     except Exception as e:
         logger.error(f"Error saving DB: {e}")
+        raise
     finally:
         conn.close()
 
 def load_db():
+    invalidate_node_usage_cache()
     global CUSTOM_ADDRESSES, LINKS
     conn = get_db()
     try:
@@ -912,6 +905,7 @@ def load_db():
                 "label": row["label"],
                 "limit_bytes": row["limit_bytes"],
                 "used_bytes": row["used_bytes"],
+                "meter_id": row["meter_id"], "valid_from": row["valid_from"],
                 "max_connections": row["max_connections"],
                 "created_at": row["created_at"],
                 "active": bool(row["active"]),
@@ -935,9 +929,10 @@ def load_db():
         # Load settings
         cur = conn.execute("SELECT key, value FROM settings")
         for row in cur.fetchall():
-            CONFIG[row["key"]] = row["value"]
+            CONFIG[row["key"]] = (row["value"] or 1) if row["key"]=="panel_slot" else row["value"]
     except Exception as e:
         logger.error(f"Error loading DB: {e}")
+        raise
     finally:
         conn.close()
 
@@ -1246,15 +1241,22 @@ async def startup():
     http_client = httpx.AsyncClient(limits=limits, timeout=timeout, follow_redirects=True)
     asyncio.create_task(keep_alive())
     asyncio.create_task(github_check_loop())
-    asyncio.create_task(usage_cache_updater_loop())
+    global _usage_task, _report_task, _checkpoint_task
+    _usage_task=asyncio.create_task(usage_cache_updater_loop())
+    _checkpoint_task=asyncio.create_task(_checkpoint_loop())
     asyncio.create_task(node_health_check_loop())
-    asyncio.create_task(report_usage_to_master_loop())
+    _report_task=asyncio.create_task(report_usage_to_master_loop())
+    await ensure_default_link()
     await restart_telegram_bot()
     asyncio.create_task(telegram_notifier_cron())
-    await ensure_default_link()
 
 @app.on_event("shutdown")
 async def shutdown():
+    tasks=[t for t in (_usage_task,_report_task,_checkpoint_task) if t]
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks,return_exceptions=True)
+    await _checkpoint()
     if presence_task:
         presence_task.cancel()
         await asyncio.gather(presence_task, return_exceptions=True)
@@ -1432,6 +1434,12 @@ def seconds_until_expiry(expires_at_str: str | None) -> int | None:
     return max(0, int(remaining))
 
 async def ensure_default_link():
+    db=get_db()
+    try:
+        if db.execute("SELECT 1 FROM panel_migrations WHERE name='initial-link'").fetchone():
+            return
+    finally:
+        db.close()
     async with LINKS_LOCK:
         if not LINKS:
             LINKS[str(uuid.uuid4())] = {
@@ -1445,6 +1453,14 @@ async def ensure_default_link():
                 "variants": default_variants(),
                 "port": DEFAULT_PORT,
             }
+
+    await save_db()
+    db=get_db()
+    try:
+        db.execute("INSERT OR IGNORE INTO panel_migrations VALUES('initial-link')")
+        db.commit()
+    finally:
+        db.close()
 
 async def find_uid_by_label(label: str) -> str | None:
     async with LINKS_LOCK:
@@ -1468,13 +1484,8 @@ def migrate_legacy_uuids():
             if _UUID_RE.match(old_uid):
                 continue
             new_uid = str(uuid.uuid4())
-            conn.execute("DELETE FROM links WHERE uuid = ?", (old_uid,))
-            conn.execute("""
-                INSERT OR REPLACE INTO links (uuid, label, limit_bytes, used_bytes, max_connections, created_at, active, expires_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """, (new_uid, link["label"], link["limit_bytes"], link["used_bytes"],
-                  link.get("max_connections", 0), link["created_at"],
-                  1 if link.get("active", True) else 0, link.get("expires_at")))
+            for table in ("links","usage_sources","usage_pending","node_usage"):
+                conn.execute("UPDATE "+table+" SET uuid=? WHERE uuid=?", (new_uid,old_uid))
             del LINKS[old_uid]
             LINKS[new_uid] = link
             changed = True
@@ -1483,6 +1494,7 @@ def migrate_legacy_uuids():
             conn.commit()
     except Exception as e:
         logger.error(f"Error migrating legacy uuids: {e}")
+        raise
     finally:
         conn.close()
 
@@ -1764,56 +1776,243 @@ def fmt_exp_py(ea: str | None) -> str:
     # ═══════════════════════════════════════════════════════════════════════
 # 🧊 Total Usage Cache (Master + Nodes)
 # ═══════════════════════════════════════════════════════════════════════
-_node_usage_cache: dict = {}  # {uid: (total_bytes, last_refresh_ts)}
-_NODE_USAGE_CACHE_TTL = 5  # ثانیه
+# One monotone counter per remote link lifetime. A slot is a location, not an identity.
+_node_usage_cache = {}
+_usage_task = None
+_report_task = None
+_checkpoint_task = None
+_recent_samples = {}
+_snapshot_versions = {}
 
-def get_cached_node_usage(uid: str) -> int:
-    """مصرف Nodeها رو از cache برمی‌گردونه (فوری — هرگز بلاک نمی‌کنه)."""
-    cached = _node_usage_cache.get(uid)
-    if cached:
-        return cached[0]
-    # اگه cache خالیه، صفر برگردون (به‌جای صدا زدن DB)
-    return 0
+def _origin(node):
+    return node['address'].strip().rstrip('/').removeprefix('https://').removeprefix('http://')
 
+def _meter(link):
+    if not link.get('meter_id'):
+        link['meter_id']=uuid.uuid4().hex
+    return link['meter_id']
 
-def get_total_node_usage(uid: str) -> int:
-    """جمع مصرف همه نودها برای این کاربر رو برمی‌گردونه (بدون Master)."""
-    conn = get_db()
-    try:
-        cur = conn.execute(
-            "SELECT COALESCE(SUM(used_bytes), 0) as total FROM node_usage WHERE uuid = ?",
-            (uid,)
-        )
-        row = cur.fetchone()
-        return int(row["total"] or 0) if row else 0
-    except Exception as e:
-        logger.warning(f"[USAGE] get_total_node_usage failed for {uid[:8]}: {e}")
-        return 0
-    finally:
-        conn.close()
+def _setup_usage(db):
+    db.executescript("""
+    CREATE TABLE IF NOT EXISTS usage_sources(
+        uuid TEXT NOT NULL, source TEXT NOT NULL, origin TEXT NOT NULL,
+        observed INTEGER NOT NULL, baseline INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY(uuid,source));
+    CREATE TABLE IF NOT EXISTS usage_pending(
+        uuid TEXT NOT NULL, origin TEXT NOT NULL, reset_id TEXT NOT NULL,
+        PRIMARY KEY(uuid,origin));
+    CREATE TABLE IF NOT EXISTS panel_migrations(name TEXT PRIMARY KEY);
+    """)
+    if not db.execute("SELECT 1 FROM panel_migrations WHERE name='usage-v1'").fetchone():
+        for row in db.execute('''SELECT u.*,n.address FROM node_usage u
+            LEFT JOIN nodes n ON n.slot=u.node_slot''').fetchall():
+            origin = _origin(row) if row['address'] else ''
+            source = 'legacy:'+origin if origin else 'archive:'+str(row['node_slot'])
+            db.execute("""INSERT INTO usage_sources(uuid,source,origin,observed) VALUES(?,?,?,?)
+              ON CONFLICT(uuid,source) DO UPDATE SET observed=max(observed,excluded.observed)""",
+              (row['uuid'],source,origin,max(0,int(row['used_bytes'] or 0))))
+        db.execute("INSERT INTO panel_migrations VALUES('usage-v1')")
+    db.execute("UPDATE links SET meter_id=lower(hex(randomblob(16))) WHERE meter_id='' OR meter_id IS NULL")
+    db.commit()
 
-
-async def get_total_usage(uid: str) -> int:
-    """جمع مصرف Master + همه Nodeها رو از cache برمی‌گردونه (فوری).
-    
-    cache توسط usage_cache_updater_loop هر ۳۰ ثانیه آپدیت می‌شه.
-    """
-    master_used = 0
-    link = LINKS.get(uid)
-    if link:
-        master_used = int(link.get("used_bytes", 0))
-    
-    # ⭐ فقط از cache بخون (فوری — زیر ۱ میلی‌ثانیه)
-    return master_used + get_cached_node_usage(uid)
-
-
-def invalidate_node_usage_cache(uid: str | None = None):
-    """cache مصرف رو پاک کن. اگه uid بدی، فقط اون کاربر پاک می‌شه."""
-    if uid:
-        _node_usage_cache.pop(uid, None)
-    else:
+def invalidate_node_usage_cache(uid=None):
+    if uid is None:
         _node_usage_cache.clear()
+        _recent_samples.clear()
+    else:
+        _node_usage_cache.pop(uid,None)
 
+def _total(db,uid):
+    return db.execute('SELECT COALESCE(SUM(observed-baseline),0) FROM usage_sources WHERE uuid=?',(uid,)).fetchone()[0]
+
+def get_total_node_usage(uid):
+    db=get_db()
+    try:
+        return _total(db,uid)
+    finally:
+        db.close()
+
+def get_cached_node_usage(uid):
+    if uid not in _node_usage_cache:
+        _node_usage_cache[uid]=get_total_node_usage(uid)
+    return _node_usage_cache[uid]
+
+async def get_total_usage(uid):
+    return int(LINKS[uid]['used_bytes'])+get_cached_node_usage(uid) if uid in LINKS else 0
+
+def _record(db,uid,origin,amount,meter='',*,push=False):
+    if uid not in LINKS or amount<0 or not origin:
+        return False
+    if db.execute('SELECT 1 FROM usage_pending WHERE uuid=? AND origin=?',(uid,origin)).fetchone():
+        return False
+    legacy='legacy:'+origin
+    source='meter:'+meter if meter else legacy
+    if push:
+        if not meter or not db.execute('SELECT 1 FROM usage_sources WHERE uuid=? AND source=? AND origin=?',
+                                       (uid,source,origin)).fetchone():
+            return False
+    elif meter:
+        old=db.execute('SELECT observed,baseline FROM usage_sources WHERE uuid=? AND source=?',(uid,legacy)).fetchone()
+        if old:
+            db.execute('UPDATE OR IGNORE usage_sources SET source=? WHERE uuid=? AND source=?',(source,uid,legacy))
+    if not push:
+        db.execute("UPDATE usage_sources SET origin='' WHERE uuid=? AND origin=? AND source<>?",(uid,origin,source))
+    db.execute("""INSERT INTO usage_sources(uuid,source,origin,observed) VALUES(?,?,?,?)
+        ON CONFLICT(uuid,source) DO UPDATE SET observed=max(observed,excluded.observed),origin=excluded.origin""",
+        (uid,source,origin,amount))
+    return True
+
+def _commit_samples(db,ids,origin):
+    totals={uid:_total(db,uid) for uid in ids}
+    db.commit()
+    _node_usage_cache.update(totals)
+    for uid in ids:
+        _recent_samples[uid,origin]=time.monotonic()
+
+def _local_reset(db,uid,reset_id):
+    db.execute("UPDATE links SET used_bytes=0,meter_id=? WHERE uuid=?",(reset_id,uid))
+    db.execute("UPDATE usage_sources SET baseline=observed,origin='' WHERE uuid=?",(uid,))
+
+def _reset_memory(uid,reset_id):
+    _snapshot_versions[uid]=reset_id
+    LINKS[uid].update(used_bytes=0,meter_id=reset_id)
+    _node_usage_cache[uid]=0
+    notified_uids.discard('quota_'+uid)
+
+def _active_nodes():
+    return [n for n in get_all_nodes() if n.get('address') and n.get('enabled',True)]
+
+async def _remote_sample(node,uid):
+    from nodes import usage_sample, reset_one
+    slot=node['slot']
+    origin=_origin(node)
+    version=_snapshot_versions.get(uid)
+    db=get_db()
+    try:
+        row=db.execute('SELECT reset_id FROM usage_pending WHERE uuid=? AND origin=?',(uid,origin)).fetchone()
+    finally:
+        db.close()
+    if row:
+        data=await reset_one(slot,uid,row[0])
+        if not data:
+            return False
+    else:
+        data=await usage_sample(slot,uid)
+        if data is None:
+            return False
+    if version!=_snapshot_versions.get(uid) or uid not in LINKS or not _ki_same_node(node):
+        return False
+    db=get_db()
+    try:
+        if row:
+            db.execute('DELETE FROM usage_pending WHERE uuid=? AND origin=? AND reset_id=?',(uid,origin,row[0]))
+            db.execute('DELETE FROM usage_sources WHERE uuid=? AND source=?',(uid,'legacy:'+origin))
+        if _record(db,uid,origin,int(data['used_bytes']),data.get('meter_id','')):
+            _commit_samples(db,[uid],origin)
+            return True
+        return False
+    finally:
+        db.close()
+
+_usage_limit=asyncio.Semaphore(6)
+async def _sample_safe(node,uid):
+    try:
+        async with _usage_limit:
+            async with _ki_lock(('meter',uid,_origin(node))):
+                if uid in LINKS and _ki_same_node(node):
+                    return await _remote_sample(node,uid)
+    except Exception as exc:
+        logger.warning('Usage unavailable in slot %s: %s',node['slot'],type(exc).__name__)
+    return False
+
+async def _refresh_usage(nodes=None,force=False):
+    targets=_active_nodes() if nodes is None else nodes
+    pending=[]
+    for u in list(LINKS):
+        for node in targets:
+            if force or time.monotonic()-_recent_samples.get((u,_origin(node)),-1e9)>45:
+                pending.append((node,u))
+                if len(pending)==24:
+                    await asyncio.gather(*(_sample_safe(n,key) for n,key in pending))
+                    pending.clear()
+    if pending:
+        await asyncio.gather(*(_sample_safe(n,key) for n,key in pending))
+
+async def _final_sample(node):
+    try:
+        await asyncio.wait_for(_refresh_usage([node],force=True),timeout=5)
+    except asyncio.TimeoutError:
+        logger.warning("Retaining last confirmed usage in slot %s",node['slot'])
+
+async def _reset_all(uid):
+    async with _ki_lock(('reset',uid)):
+        nodes=_active_nodes()
+        async with LINKS_LOCK:
+            if uid not in LINKS:
+                raise HTTPException(404,'link not found')
+            rid=uuid.uuid4().hex
+            db=get_db()
+            try:
+                _local_reset(db,uid,rid)
+                for n in nodes:
+                    db.execute('INSERT OR REPLACE INTO usage_pending VALUES(?,?,?)',(uid,_origin(n),uuid.uuid4().hex))
+                    _recent_samples.pop((uid,_origin(n)),None)
+                db.commit()
+                _reset_memory(uid,rid)
+            finally:
+                db.close()
+    # Deliver outside the lock. Failed deliveries remain queued in SQLite.
+    jobs=[asyncio.create_task(_sample_safe(n,uid)) for n in nodes]
+    if jobs:
+        try:
+            await asyncio.wait(jobs,timeout=8)
+        finally:
+            for job in jobs:
+                if not job.done():
+                    job.cancel()
+            await asyncio.gather(*jobs,return_exceptions=True)
+    db=get_db()
+    try:
+        pending={r[0] for r in db.execute('SELECT origin FROM usage_pending WHERE uuid=?',(uid,))}
+        return [n['slot'] for n in nodes if _origin(n) in pending]
+    finally:
+        db.close()
+
+async def _remove_link(uid):
+    async with LINKS_LOCK:
+        db=get_db()
+        try:
+            for table in ('links','usage_sources','usage_pending','node_usage'):
+                db.execute('DELETE FROM '+table+' WHERE uuid=?',(uid,))
+            db.execute("INSERT OR IGNORE INTO panel_migrations VALUES('initial-link')")
+            db.commit()
+            LINKS.pop(uid,None)
+            invalidate_node_usage_cache(uid)
+            _snapshot_versions.pop(uid,None)
+            for key in list(_recent_samples):
+                if key[0]==uid:
+                    del _recent_samples[key]
+        finally:
+            db.close()
+    await close_connections_for_link(uid)
+
+async def _checkpoint():
+    async with LINKS_LOCK:
+        db=get_db()
+        try:
+            db.executemany('UPDATE links SET used_bytes=? WHERE uuid=? AND used_bytes<>?',
+                [(l['used_bytes'],u,l['used_bytes']) for u,l in LINKS.items()])
+            db.commit()
+        finally:
+            db.close()
+
+async def _checkpoint_loop():
+    while True:
+        await asyncio.sleep(10)
+        try:
+            await _checkpoint()
+        except sqlite3.Error:
+            logger.exception('Traffic checkpoint failed')
 
 async def get_internal_stats():
     async with connections_lock:
@@ -1852,7 +2051,7 @@ async def make_users_text() -> str:
         return L("no_inbounds")
 
     for uid, data in items:
-        used = _fmt_bytes(data["used_bytes"])
+        used = _fmt_bytes(await get_total_usage(uid))
         limit = _fmt_bytes(data["limit_bytes"]) if data["limit_bytes"] > 0 else "∞"
         ex = fmt_exp_py(data.get("expires_at"))
         status = L("status_on") if data["active"] else L("status_off")
@@ -1867,9 +2066,9 @@ async def make_top_users_text() -> str:
     if not items:
         return L("no_inbounds")
 
-    sorted_items = sorted(items, key=lambda x: x[1].get("used_bytes", 0), reverse=True)[:5]
+    sorted_items = sorted(items, key=lambda x: x[1].get("used_bytes", 0)+get_cached_node_usage(x[0]), reverse=True)[:5]
     for i, (uid, data) in enumerate(sorted_items, 1):
-        used = _fmt_bytes(data["used_bytes"])
+        used = _fmt_bytes(await get_total_usage(uid))
         limit = _fmt_bytes(data["limit_bytes"]) if data["limit_bytes"] > 0 else "∞"
         lines.append(L("top_line", i=i, label=data['label'], used=used, limit=limit))
     return "\n".join(lines)
@@ -1916,14 +2115,13 @@ async def handle_create_command(text: str):
             "created_at": datetime.now(timezone.utc).isoformat(),
             "active": True,
             "expires_at": expires_at,
-            "variants": {
-                "vless": {"enabled": True, "transport": "ws", "fingerprint": "chrome", "alpn": "h3"},
-                "trojan": {"enabled": False, "transport": "ws", "fingerprint": "chrome", "alpn": "h3"},
-            },
+            "variants": default_variants(),
             "port": DEFAULT_PORT,
         }
 
     await save_db()
+    if uid in LINKS:
+        asyncio.create_task(_ki_write(uid,push_user_to_all_nodes,_ki_payload(uid,LINKS[uid])))
     vless_link = "\n".join(links_for_all_variants(LINKS[uid], uid))
     sub_url = f"https://{get_domain()}/sub/{uid}"
 
@@ -1962,6 +2160,8 @@ async def handle_toggle_command(text: str, active_state: bool) -> str:
     async with LINKS_LOCK:
         LINKS[uid]["active"] = active_state
     await save_db()
+    if uid in LINKS:
+        asyncio.create_task(_ki_write(uid,sync_user_to_all_nodes,_ki_payload(uid,LINKS[uid])))
     state_str = L("state_enabled") if active_state else L("state_disabled")
     return L("toggle_success", name=name, state=state_str)
 
@@ -1973,10 +2173,9 @@ async def handle_reset_command(text: str) -> str:
     uid = await find_uid_by_label(name)
     if uid is None:
         return L("not_found", name=name)
-    async with LINKS_LOCK:
-        LINKS[uid]["used_bytes"] = 0
-    notified_uids.discard(f"quota_{name}")
-    await save_db()
+    waiting=await _reset_all(uid)
+    if waiting:
+        return "ریست در انتظار اتصال نودها "+str(waiting)
     return L("reset_success", name=name)
 
 async def telegram_notifier_cron():
@@ -2615,6 +2814,7 @@ async def create_link(request: Request, _=Depends(require_auth)):
     user_data_for_nodes = {
         "uuid": uid,
         "label": clean_label,
+        "valid_from": LINKS[uid]["created_at"],
         "limit_bytes": limit_bytes,
         "used_bytes": 0,
         "expires_at": expires_at,
@@ -2647,7 +2847,7 @@ async def list_links(_=Depends(require_auth)):
             "uuid": uid,
             "label": data["label"],
             "limit_bytes": data["limit_bytes"],
-            "used_bytes": data["used_bytes"],
+            "used_bytes": await get_total_usage(uid),
             "max_connections": data.get("max_connections", 0),
             "active": data["active"],
             "created_at": data["created_at"],
@@ -2687,9 +2887,6 @@ async def toggle_link(uid: str, request: Request, _=Depends(require_auth)):
             limit_unit = body.get("limit_unit") or "GB"
             LINKS[uid]["limit_bytes"] = 0 if limit_value <= 0 else parse_size_to_bytes(limit_value, limit_unit)
             notified_uids.discard(f"quota_{uid}")
-        if "reset_usage" in body and body["reset_usage"]:
-            LINKS[uid]["used_bytes"] = 0
-            notified_uids.discard(f"quota_{uid}")
         if "external_config" in body:
             LINKS[uid]["external_config"] = str(body.get("external_config") or "").strip()
         if "label" in body:
@@ -2708,7 +2905,11 @@ async def toggle_link(uid: str, request: Request, _=Depends(require_auth)):
             try:
                 dv = int(body["days_valid"])
                 if dv > 0:
-                    LINKS[uid]["expires_at"] = (datetime.now(timezone.utc) + timedelta(days=dv)).isoformat()
+                    now=datetime.now(timezone.utc)
+                    current=parse_expires_at(LINKS[uid].get("expires_at"))
+                    if not current or current<=now:
+                        LINKS[uid]["valid_from"]=now.isoformat()
+                    LINKS[uid]["expires_at"] = (max(current or now,now)+timedelta(days=dv)).isoformat()
                 else:
                     LINKS[uid]["expires_at"] = None
                 notified_uids.discard(f"expiry_{uid}")
@@ -2716,33 +2917,20 @@ async def toggle_link(uid: str, request: Request, _=Depends(require_auth)):
                 pass
     await save_db()
     
+    waiting=await _reset_all(uid) if body.get('reset_usage') else []
+    if set(body)=={'reset_usage'}:
+        return {"ok":True,"pending_slots":waiting}
     # ⭐ sync کردن تغییرات کاربر با نودها
     async with LINKS_LOCK:
         if uid in LINKS:
             user_data = _ki_payload(uid, LINKS[uid])
             asyncio.create_task(_ki_write(uid, sync_user_to_all_nodes, user_data))
     
-    return {"ok": True}
+    return {"ok": True,"pending_slots":waiting}
 
 @app.delete("/api/links/{uid}")
 async def delete_link(uid: str, _=Depends(require_auth)):
-    async with LINKS_LOCK:
-        LINKS.pop(uid, None)
-    await save_db()
-    await close_connections_for_link(uid)
-    
-    # ⭐ پاک کردن مصرف نودها از cache و DB
-    invalidate_node_usage_cache(uid)
-    conn = get_db()
-    try:
-        conn.execute("DELETE FROM node_usage WHERE uuid = ?", (uid,))
-        conn.commit()
-        logger.info(f"[CLEANUP] Deleted node_usage rows for {uid[:8]}")
-    except Exception as e:
-        logger.warning(f"[CLEANUP] Failed to delete node_usage for {uid[:8]}: {e}")
-    finally:
-        conn.close()
-    
+    await _remove_link(uid)
     # ⭐ حذف کاربر از همه نودها
     asyncio.create_task(_ki_write(uid, delete_user_from_all_nodes, uid))
     
@@ -2912,6 +3100,13 @@ def _fmt_bytes(b: int) -> str:
     if b >= 1_048_576: return f"{b / 1_048_576:.1f}MB"
     return f"{b / 1024:.1f}KB"
 
+def _valid_days(link):
+    start=parse_expires_at(link.get("valid_from") or link.get("created_at"))
+    end=parse_expires_at(link.get("expires_at"))
+    if start and end and end>start:
+        return (end-start).total_seconds()/86400
+    return 30
+
 def _expiry_pct(secs_left, total_days=30):
     """درصد زمان باقی‌مانده برای پر کردن نوار زمان."""
     if secs_left is None:
@@ -2922,6 +3117,29 @@ def _expiry_pct(secs_left, total_days=30):
     return min((secs_left / total_secs) * 100, 100.0)
 
 
+async def _sub_nodes(uid):
+    from nodes import get_config_from_node
+    capacity=asyncio.Semaphore(8)
+    async def fetch(n):
+        try:
+            async with capacity:
+                config=await get_config_from_node(n['slot'],uid)
+                if config and _ki_same_node(n):
+                    return n,config
+        except Exception:
+            logger.warning("Config unavailable for slot %s",n['slot'])
+    jobs=[asyncio.create_task(fetch(n)) for n in _active_nodes() if n.get('status')=='online']
+    if not jobs:
+        return []
+    try:
+        await asyncio.wait(jobs,timeout=8)
+        return [job.result() for job in jobs if job.done() and not job.cancelled() and job.result()]
+    finally:
+        for job in jobs:
+            if not job.done():
+                job.cancel()
+        await asyncio.gather(*jobs,return_exceptions=True)
+
 async def generate_landing_page(link: dict, uid: str, addresses: list[str]) -> str:
     used = await get_total_usage(uid)
     limit = link["limit_bytes"]
@@ -2930,7 +3148,7 @@ async def generate_landing_page(link: dict, uid: str, addresses: list[str]) -> s
     usage_str = f"{_fmt_bytes(used)} / Unlimited" if limit == 0 else f"{_fmt_bytes(used)} / {_fmt_bytes(limit)}"
     pct = round((used / limit) * 100, 1) if limit > 0 else 0
     rem = limit - used if limit > 0 else -1
-    rem_str = _fmt_bytes(rem) if rem >= 0 else "Unlimited"
+    rem_str = _fmt_bytes(max(0,rem)) if limit>0 else "Unlimited"
 
     secs_left = seconds_until_expiry(expires_at_str)
     if secs_left is None:
@@ -2991,17 +3209,7 @@ async def generate_landing_page(link: dict, uid: str, addresses: list[str]) -> s
         configs.extend(links_for_all_variants(link, uid, address=addr))
         
     # ⭐ کانفیگ‌های نودها (فقط online ها)
-    for slot in range(1, MAX_NODES + 1):
-        node = get_node_by_slot(slot)
-        if node and node.get("address") and node.get("status") == "online":
-            try:
-                from nodes import get_config_from_node
-                node_config = await get_config_from_node(slot, uid)
-                if node_config:
-                    configs.append(node_config)
-            except Exception as e:
-                logger.warning(f"[LANDING] Failed to get config from node slot {slot}: {e}")
-                
+    configs.extend(config for _,config in await _sub_nodes(uid))
     external = (link.get("external_config") or "").strip()
     if external:
         for line in external.split("\n"):
@@ -3339,7 +3547,7 @@ async def generate_landing_page(link: dict, uid: str, addresses: list[str]) -> s
                 <span class="usage-num">{expiry_str if expiry_str != '∞' else 'نامحدود'}</span>
             </div>
             <div class="usage-bar">
-                <div class="usage-bar-fill usage-bar-time" style="width:{_expiry_pct(secs_left):.1f}%"></div>
+                <div class="usage-bar-fill usage-bar-time" style="width:{_expiry_pct(secs_left,_valid_days(link)):.1f}%"></div>
             </div>
             <div class="usage-inner-foot">
                 <span>{expiry_date_str if expiry_date_str else 'نامحدود'}</span>
@@ -3807,6 +4015,8 @@ def _build_clash_proxy_from_vless(vless_url: str, slot: int, node: dict) -> str 
             host, port = addr, "443"
 
         params = dict(_up.parse_qsl(query))
+        if params.get("type","ws")!="ws":
+            return None
         sni = params.get("sni", params.get("host", host))
         fp = params.get("fp", "chrome")
         ws_path = params.get("path", "/")
@@ -3822,7 +4032,7 @@ def _build_clash_proxy_from_vless(vless_url: str, slot: int, node: dict) -> str 
             f'    server: {host}\n'
             f'    port: {port}\n'
             f'    uuid: {cred}\n'
-            f'    udp: true\n'
+            f'    udp: false\n'
             f'    tls: true\n'
             f'    skip-cert-verify: false\n'
             f'    servername: {sni}\n'
@@ -3881,7 +4091,7 @@ def _append_proxies_to_clash(clash_yaml: str, new_proxies: list[str]) -> str:
             return group_content
         
         # Pattern: proxies:\n (چند تا خط با - "xxx"\n) تا خط بعدی که خالی یا ست
-        pattern = r'(    proxies:\n(?:      - "[^"]+"\n)+)'
+        pattern = r'(    proxies:\n(?:      - "[^"]+"\n)*)'
         new_yaml = re.sub(pattern, add_to_group, new_yaml)
 
         return new_yaml
@@ -3914,7 +4124,7 @@ async def generate_clash_config(link: dict, uid: str, addresses: list[str]) -> s
             f'    server: {server}\n'
             f'    port: {port}\n'
             f'{cred_line}'
-            f'    udp: true\n'
+            f'    udp: false\n'
             f'    tls: true\n'
             f'    skip-cert-verify: false\n'
             f'    servername: {domain}\n'
@@ -3972,6 +4182,8 @@ async def generate_clash_config(link: dict, uid: str, addresses: list[str]) -> s
                     else:
                         host, port = addr, "443"
                     params = dict(_up.parse_qsl(query))
+                    if params.get("type","ws")!="ws":
+                        continue
                     sni = params.get("sni", params.get("host", host))
                     fp = params.get("fp", "chrome")
                     ws_path = params.get("path", "/")
@@ -4097,19 +4309,10 @@ async def subscription_endpoint(uid: str, request: Request):
 
         # ⭐ اضافه کردن کانفیگ‌های نودها به Clash
         node_proxies = []
-        for slot in range(1, MAX_NODES + 1):
-            node = get_node_by_slot(slot)
-            if node and node.get("address") and node.get("status") == "online":
-                try:
-                    from nodes import get_config_from_node
-                    node_config = await get_config_from_node(slot, uid)
-                    if node_config:
-                        node_proxy = _build_clash_proxy_from_vless(node_config, slot, node)
-                        if node_proxy:
-                            node_proxies.append(node_proxy)
-                            logger.info(f"[CLASH] Added node slot {slot} to clash config")
-                except Exception as e:
-                    logger.warning(f"[CLASH] Failed to get config from node slot {slot}: {e}")
+        for node,node_config in await _sub_nodes(uid):
+            node_proxy=_build_clash_proxy_from_vless(node_config,node['slot'],node)
+            if node_proxy:
+                node_proxies.append(node_proxy)
 
         # اگه Node داشتیم، به Clash config اضافه کن
         if node_proxies:
@@ -4128,16 +4331,8 @@ async def subscription_endpoint(uid: str, request: Request):
     sub_content = await generate_subscription_content(link, uid, addresses)
     
     # ⭐ کانفیگ‌های نودها (فقط online ها)
-    for slot in range(1, MAX_NODES + 1):
-        node = get_node_by_slot(slot)
-        if node and node.get("address") and node.get("status") == "online":
-            try:
-                from nodes import get_config_from_node
-                node_config = await get_config_from_node(slot, uid)
-                if node_config:
-                    sub_content += "\n" + node_config
-            except Exception as e:
-                logger.warning(f"[SUB] Failed to get config from node slot {slot}: {e}")
+    for _,node_config in await _sub_nodes(uid):
+        sub_content+="\n"+node_config
     headers = {
         "Content-Type": "text/plain; charset=utf-8",
         "profile-update-interval": "6",
@@ -4236,7 +4431,7 @@ async def check_quota(uid: str, extra_bytes: int) -> bool:
             return False
         if link["limit_bytes"] == 0:
             return True
-        return (link["used_bytes"] + extra_bytes) <= link["limit_bytes"]
+        return (link["used_bytes"] + get_cached_node_usage(uid) + extra_bytes) <= link["limit_bytes"]
 
 async def add_usage(uid: str, n: int):
     async with LINKS_LOCK:
@@ -7432,7 +7627,7 @@ async function resetTraf(){
   try{
     const r=await fetch('/api/links/'+uid,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({reset_usage:true})});
     if(!r.ok)throw new Error();
-    toast('Traffic reset');await loadLinks();
+    const d=await r.json(),p=d.pending_slots||[];toast(p.length?kiText('ریست در انتظار اتصال نودها ','Pending reset on slots ')+p.join(', '):kiText('مصرف ریست شد','Traffic reset'),p.length>0);await loadLinks();
   }catch(e){toast('Error resetting',true)}
 }
 
@@ -8446,7 +8641,7 @@ def _ki_payload(uid, link):
     return {
         'uuid': uid, 'label': link['label'], 'active': link['active'],
         'limit_bytes': link['limit_bytes'], 'used_bytes': link['used_bytes'],
-        'expires_at': link.get('expires_at'), 'max_connections': link.get('max_connections', 0),
+        'expires_at': link.get('expires_at'), 'valid_from':link.get('valid_from') or link.get('created_at'), 'max_connections': link.get('max_connections', 0),
         'variants': deepcopy(link['variants']), 'port': link.get('port', DEFAULT_PORT),
     }
 
@@ -8566,6 +8761,8 @@ async def api_add_node(request: Request, _=Depends(require_auth)):
         raise HTTPException(status_code=404, detail=f"Slot {slot} not found")
     
     # ذخیره توی دیتابیس
+    if existing.get("address") and _origin(existing)!=_origin({"address":address}):
+        await _final_sample(existing)
     ok = update_node(slot, name, address, token)
     if not ok:
         raise HTTPException(status_code=500, detail="Failed to update node")
@@ -8593,6 +8790,11 @@ async def api_remove_node(slot: int, _=Depends(require_auth)):
     if node is None:
         raise HTTPException(status_code=404, detail=f"Slot {slot} not found")
     
+    if node.get("address"):
+        await _final_sample(node)
+    current=get_node_by_slot(slot)
+    if not current or current.get("address")!=node.get("address"):
+        raise HTTPException(409,"Slot changed while removing node")
     ok = clear_node(slot)
     if not ok:
         raise HTTPException(status_code=500, detail="Failed to clear node")
@@ -8693,11 +8895,14 @@ async def api_node_receive_user(request: Request):
     active = bool(body.get("active", True))  
     
     async with LINKS_LOCK:
+        created=uid not in LINKS
         if uid in LINKS:
             # آپدیت
             LINKS[uid]["label"] = final_label
             LINKS[uid]["limit_bytes"] = limit_bytes
             LINKS[uid]["expires_at"] = expires_at
+            if body.get("valid_from"):
+                LINKS[uid]["valid_from"]=body["valid_from"]
             LINKS[uid]["max_connections"] = max_connections
             LINKS[uid]["variants"] = variants
             LINKS[uid]["active"] = active 
@@ -8705,6 +8910,7 @@ async def api_node_receive_user(request: Request):
         else:
             # ساخت جدید
             LINKS[uid] = {
+                "valid_from": body.get("valid_from"),
                 "label": final_label, 
                 "limit_bytes": limit_bytes,
                 "used_bytes": 0,
@@ -8719,7 +8925,7 @@ async def api_node_receive_user(request: Request):
             logger.info(f"[NODE] Received new user '{label}' ({uid[:8]}) from master")
     
     await save_db()
-    return {"status": "ok", "uuid": uid, "action": "created" if uid not in LINKS else "updated"}
+    return {"status": "ok", "uuid": uid, "action": "created" if created else "updated"}
 
 
 @app.get("/api/node/stats")
@@ -8757,7 +8963,7 @@ async def api_get_panel_role(_=Depends(require_auth)):
         "panel_country": CONFIG.get("panel_country", "nl"),
         "panel_flag": CONFIG.get("panel_flag", "🇳🇱"),
         "my_api_token": CONFIG.get("my_api_token", ""),
-        "panel_slot": int(CONFIG.get("panel_slot", 1)),
+        "panel_slot": int(CONFIG.get("panel_slot") or 1),
         "master_url": CONFIG.get("master_url", ""),
         "master_token": CONFIG.get("master_token", ""),
     }
@@ -8858,10 +9064,7 @@ async def api_node_delete_user(request: Request):
     if not uid:
         raise HTTPException(status_code=400, detail="uuid is required")
     
-    async with LINKS_LOCK:
-        LINKS.pop(uid, None)
-    await save_db()
-    await close_connections_for_link(uid)
+    await _remove_link(uid)
     
     logger.info(f"[NODE] Deleted user {uid[:8]} by master request")
     return {"status": "ok", "uuid": uid}
@@ -8879,13 +9082,19 @@ async def api_node_reset_usage(request: Request):
     if not uid:
         raise HTTPException(status_code=400, detail="uuid is required")
     
+    rid=body.get('reset_id') or uuid.uuid4().hex
     async with LINKS_LOCK:
-        if uid in LINKS:
-            LINKS[uid]["used_bytes"] = 0
-    await save_db()
-    
-    logger.info(f"[NODE] Reset usage for {uid[:8]} by master request")
-    return {"status": "ok", "uuid": uid}
+        if uid not in LINKS:
+            return {"status":"ok","uuid":uid,"used_bytes":0}
+        if _meter(LINKS[uid])!=rid:
+            db=get_db()
+            try:
+                _local_reset(db,uid,rid)
+                db.commit()
+                _reset_memory(uid,rid)
+            finally:
+                db.close()
+        return {"status":"ok","uuid":uid,"used_bytes":LINKS[uid]["used_bytes"],"meter_id":rid}
 
 
 @app.post("/api/node/disable-user")
@@ -8926,7 +9135,7 @@ async def api_node_get_usage(request: Request, uuid: str):
         link = LINKS.get(uuid)
         if link is None:
             raise HTTPException(status_code=404, detail="User not found")
-        return {"status": "ok", "used_bytes": int(link.get("used_bytes", 0))}
+        return {"status":"ok","used_bytes":int(link.get("used_bytes",0)),"meter_id":_meter(link)}
 
 
 @app.get("/api/node/get-config")
@@ -8991,36 +9200,22 @@ async def api_node_report_usage(request: Request):
     if node_slot < 1 or node_slot > MAX_NODES:
         raise HTTPException(status_code=400, detail="Invalid node_slot")
     
-    conn = get_db()
+    node=get_node_by_slot(node_slot)
+    if not node or not node.get('address'):
+        return {"status":"ok","updated":0}
+    origin=_origin(node)
+    db=get_db()
     try:
-        updated = 0
-        now = time.time()
+        ids=set()
         for rep in reports:
-            uid = rep.get("uuid")
-            used = int(rep.get("used_bytes") or 0)
-            if not uid:
-                continue
-            # INSERT OR REPLACE (اگه بود آپدیت، اگه نبود بساز)
-            conn.execute("""
-                INSERT INTO node_usage (uuid, node_slot, used_bytes, last_report)
-                VALUES (?, ?, ?, ?)
-                ON CONFLICT(uuid, node_slot) DO UPDATE SET
-                    used_bytes = excluded.used_bytes,
-                    last_report = excluded.last_report
-            """, (uid, node_slot, used, now))
-            updated += 1
-        conn.commit()
-                # cache مصرف رو invalidate کن چون نودها آپدیت شدن
-        for rep in reports:
-            rep_uid = rep.get("uuid")
-            if rep_uid:
-                invalidate_node_usage_cache(rep_uid)
-
-        logger.info(f"[NODE] Received usage report from slot {node_slot}: {updated} users")
-        return {"status": "ok", "updated": updated}
+            uid=rep.get('uuid')
+            if _record(db,uid,origin,int(rep.get('used_bytes') or 0),rep.get('meter_id',''),push=True):
+                ids.add(uid)
+        _commit_samples(db,ids,origin)
+        return {"status":"ok","updated":len(ids)}
     finally:
-        conn.close()    
-        
+        db.close()
+
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=CONFIG["port"])
     
