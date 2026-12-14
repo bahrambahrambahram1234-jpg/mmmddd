@@ -5451,6 +5451,186 @@ body[dir=ltr] #mo-add .stats{direction:ltr}
  #mo-add #flags .ka-flag{width:23px}
 }
 </style>
+<style>
+#page-traffic button,#page-traffic input,#page-traffic select{background:#191921;color:inherit;border:1px solid #353440;padding:7px 12px;border-radius:10px;cursor:pointer;font:inherit;font-size:13px;min-width:0}
+#page-traffic input{cursor:text}
+#page-traffic button:hover,#page-traffic button:focus-visible,#page-traffic select:hover,#page-traffic input:focus{border-color:var(--lav);outline:none}
+#page-traffic button{transition:background .2s,border-color .2s}
+#page-traffic button:active{transform:translateY(1px)}
+#page-traffic header,#page-traffic .row,#page-traffic .brand,#page-traffic .filter,#page-traffic .legend,#page-traffic .tools,#page-traffic .item,#page-traffic .stat,#page-traffic .icon,#page-traffic .edit,#page-traffic .ring,#page-traffic .user,#page-traffic .rank,#page-traffic .pill{display:flex;align-items:center}
+#page-traffic header,#page-traffic .row,#page-traffic .legend,#page-traffic .stat{justify-content:space-between}
+#page-traffic header{margin-bottom:22px}
+#page-traffic h1,#page-traffic h2,#page-traffic p{margin:0}
+#page-traffic h1{font-size:23px}
+#page-traffic h2{font-size:16px}
+#page-traffic small,#page-traffic .muted{font-size:12px;color:var(--muted)}
+#page-traffic .brand{direction:ltr;letter-spacing:3px;font:bold 13px Arial}
+#page-traffic .brand img{width:48px;margin-right:8px}
+#page-traffic .filter .on{background:#302447;color:#e0cbff;border-color:#634a87}
+#page-traffic .filter button{padding:5px 11px;background:transparent;border-color:transparent;color:#bbb9cc}
+#page-traffic .grid{display:grid;gap:14px}
+#page-traffic .tiles{grid-template-columns:repeat(4,1fr);margin-bottom:16px}
+#page-traffic .box,#page-traffic .tile{background:var(--ua-card);border:1px solid var(--line);border-radius:17px;padding:18px 21px;min-width:0;text-align:start}
+#page-traffic .tile{position:relative;background:linear-gradient(115deg,var(--wash),transparent 57%),#13131b;padding:16px 19px}
+#page-traffic .tile.on,#page-traffic .tile:hover{border-color:var(--c)}
+#page-traffic .tile b{font-size:25px;line-height:1.4}
+#page-traffic .tile span{color:#c9c6d5}
+#page-traffic .tile .icon,#page-traffic .icon{height:42px;width:42px;justify-content:center;border-radius:13px;color:var(--c);background:var(--wash);border:1px solid var(--wash)}
+#page-traffic svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+#page-traffic .graphs{grid-template-columns:1.6fr 1fr;margin-bottom:16px}
+#page-traffic .rank{margin-top:14px;font-size:13px}
+#page-traffic .rank .n{width:29px;color:#8e8ba1;font-size:12px}
+#page-traffic .rank .who{width:106px;text-align:start;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#page-traffic .rail{height:10px;background:var(--ua-rail);border-radius:6px;overflow:hidden;flex:1;direction:rtl}
+#page-traffic .rail i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#9771ec,#c7a6ff)}
+#page-traffic .rank:first-child i{background:linear-gradient(90deg,#34b795,#89f6d5)}
+#page-traffic .rank b{width:90px;text-align:end;font-size:12px;direction:ltr}
+#page-traffic .ring{position:relative;margin:14px auto 15px;width:156px;height:156px;border-radius:50%;justify-content:center}
+#page-traffic .core{width:125px;height:125px;border-radius:50%;background:var(--ua-card);display:grid;place-content:center;text-align:center}
+#page-traffic .core strong{font-size:27px;line-height:1.3}
+#page-traffic .legend{width:100%;background:none;padding:4px 2px;border:0;color:#dbd9e6}
+#page-traffic .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-left:8px;background:var(--c)}
+#page-traffic .legend:hover{color:white;background:#ffffff08}
+#page-traffic .legend b{font-weight:500}
+#page-traffic .tools>*+*,#page-traffic .filter>*+*,#page-traffic .user>*+*{margin-right:7px}
+#page-traffic .filter,#page-traffic .tools{flex-wrap:wrap}
+#page-traffic .tools input{width:180px}
+#page-traffic .filter{margin:12px 0}
+#page-traffic .tools select{max-width:170px}
+#page-traffic .line{display:grid;grid-template-columns:1.25fr 1.45fr 1fr 1fr 1fr 62px;align-items:center;gap:16px;border-top:1px solid #262630;padding:12px 0;font-size:13px}
+#page-traffic .thead{color:var(--muted);font-size:12px;padding:10px 0}
+#page-traffic .user .dot{margin:0 0 0 8px}
+#page-traffic .user b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#page-traffic .usage .rail{margin-top:5px;height:5px;max-width:170px}
+#page-traffic .usage .rail i{background:var(--c)}
+#page-traffic .pill{width:max-content;color:var(--c);background:var(--wash);padding:3px 10px;border-radius:8px;font-size:12px}
+#page-traffic .edit{padding:6px 10px;justify-content:center;color:#d3b7ff}
+#page-traffic .edit svg{width:16px;height:16px}
+#page-traffic .reset{color:#c8aeff;border:none;background:transparent}
+#page-traffic footer{margin-top:13px;color:#aba7bd;font-size:12px}
+#page-traffic .num{font-variant-numeric:tabular-nums}
+#page-traffic .warn{color:var(--gold)}
+#page-traffic [hidden]{display:none!important}
+
+@media(max-width:960px){#page-traffic .line{gap:9px;grid-template-columns:1fr 1.1fr .85fr .85fr .9fr 46px}
+#page-traffic .tools input{width:138px}
+#page-traffic .graphs{grid-template-columns:1.4fr 1fr}
+#page-traffic .rank .who{width:72px}
+#page-traffic .rank b{width:76px}
+#page-traffic .tile{padding:12px}
+#page-traffic .icon{width:32px!important;height:32px!important}
+#page-traffic .tile b{font-size:21px}
+#page-traffic .tableHead{flex-wrap:wrap}
+#page-traffic .tools{margin:8px 0}
+#page-traffic .brand span{display:none}
+}
+@media(max-width:730px){#page-traffic header{flex-wrap:wrap;margin-bottom:14px}
+#page-traffic .tiles{grid-template-columns:1fr 1fr}
+#page-traffic .graphs{grid-template-columns:1fr}
+#page-traffic .grid{gap:9px}
+#page-traffic .box{padding:14px}
+#page-traffic .tile span{font-size:12px}
+#page-traffic .tile .icon{height:28px!important;width:28px!important}
+#page-traffic .icon svg{width:17px}
+#page-traffic .tile b{font-size:19px}
+#page-traffic .tools{width:100%}
+#page-traffic .tools>*{flex:1}
+#page-traffic .tools select{max-width:48%}
+#page-traffic .line{grid-template-columns:1fr 1fr auto;gap:7px;font-size:12px}
+#page-traffic .thead{display:none}
+#page-traffic .line>div:nth-child(2){grid-column:1/3;grid-row:2}
+#page-traffic .line>div:nth-child(3){grid-row:3;grid-column:1/3}
+#page-traffic .line>div:nth-child(4){grid-row:2;grid-column:3}
+#page-traffic .line>div:nth-child(5){grid-row:1;grid-column:2}
+#page-traffic .line>button{grid-row:1;grid-column:3}
+#page-traffic .line>div:nth-child(3):before{content:attr(data-left) ' ';color:#aba7bd}
+#page-traffic .filter>*+*{margin:0}
+#page-traffic .filter button{padding:5px 8px;font-size:12px}
+#page-traffic .usage .rail{max-width:none}
+#page-traffic h1{font-size:20px}
+#page-traffic .tools input{width:100px}
+#page-traffic .rank .who{width:70px}
+#page-traffic .rank b{width:72px}
+#page-traffic .rank .n{width:22px}
+#page-traffic .brand img{margin:0}
+#page-traffic footer{line-height:2}
+#page-traffic .tableHead .reset{padding:4px}
+#page-traffic .tile .icon{flex:none}
+}
+
+#page-traffic{--ua-card:#121219;--ua-rail:#252531;--muted:#aaa8bd;--line:#2c2b36;--gold:#ffc275;--lav:#bf9aff;color:#f6f4fb;font:14px/1.7 Inter,Vazirmatn,Tahoma,'Noto Sans Arabic',sans-serif;min-width:0}
+#page-traffic header{margin-bottom:19px}
+#page-traffic .brand span{display:inline;font:700 18px 'Noto Sans CJK JP','Yu Gothic','Meiryo',sans-serif;letter-spacing:2px}
+#page-traffic .brand img{margin-right:8px}
+#page-traffic .ua-empty{text-align:center;color:var(--muted);padding:35px 0}
+#page-traffic .ua-expired{color:#ff8295}
+#page-traffic .ka-flag{width:19px;margin-inline-end:5px}
+#page-traffic .user{min-width:0}
+#page-traffic .dot{flex:none}
+#page-traffic .tile{width:100%;min-width:0}
+#page-traffic .line{grid-template-columns:1.15fr 1.6fr 1fr 1fr 1fr 58px}
+#page-traffic #ua-notice:not(:empty){display:block;margin:0 0 12px;color:var(--gold)}
+#page-traffic #ua-list{scroll-margin-top:16px}
+#page-traffic .rank b{text-align:left}
+#page-traffic .rank .who{text-align:start}
+#page-traffic .legend{gap:5px}
+#page-traffic .tableHead{flex-wrap:wrap;gap:8px}
+#page-traffic .tools{gap:7px}
+#page-traffic .tools>*{margin:0}
+#page-traffic #ua-sort{padding:1px 7px;min-height:40px;line-height:normal}
+#page-traffic .user .ka-flag,#page-traffic .rank .ka-flag{margin:0 4px}
+#page-traffic .rank .who{padding:0 3px}
+#page-traffic .rank .n{flex:none}
+#page-traffic .rank b{flex:none}
+#page-traffic .tile{font-size:14px}
+#page-traffic .user b{min-width:0}
+#page-traffic .usage{overflow-wrap:anywhere}
+#page-traffic .rank .who{display:block}
+#page-traffic .legend span{text-align:start}
+@media(max-width:730px){
+ #page-traffic .tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+ #page-traffic .tools #ua-search{grid-column:1/-1;width:100%}
+ #page-traffic .tools #ua-sort{max-width:none;width:100%}
+}
+
+#page-traffic #ua-empty[hidden]{display:none}
+#dashboard-page .main{min-width:0}
+#dashboard-page .main.ua-open>div:first-child{display:none!important}
+body[dir=ltr] #page-traffic .rail{direction:ltr}
+body[dir=ltr] #page-traffic .rank b{text-align:right}
+body[dir=ltr] #page-traffic .dot{margin:0 7px 0 0}
+body.light-mode #page-traffic{--ua-card:#fff;--ua-rail:#eae7f3;--line:#d7d6e3;--muted:#625d72;color:#262235;--gold:#a65413;--lav:#7349ac;color-scheme:light}
+body.light-mode #page-traffic .tile,body.light-mode #page-traffic .box,body.light-mode #page-traffic .ring .core{background:var(--ua-card)}
+body.light-mode #page-traffic .tile span,body.light-mode #page-traffic button,body.light-mode #page-traffic .legend,body.light-mode #page-traffic .thead,body.light-mode #page-traffic footer,body.light-mode #page-traffic .pill,body.light-mode #page-traffic .warn,body.light-mode #page-traffic .ua-expired{color:#403853}
+body.light-mode #page-traffic input,body.light-mode #page-traffic select,body.light-mode #page-traffic .edit,body.light-mode #page-traffic .filter .on{color:#28243c;background:#efebf8;border-color:#c6bada}
+body.light-mode #page-traffic .line{border-color:var(--line)}
+body.light-mode #page-traffic .filter .on{background:#e8defb}
+body.light-mode #page-traffic .tile .icon{color:#65449b}
+body.light-mode #page-traffic .legend:hover{background:#eee8fb}
+body.light-mode #page-traffic .warn{color:#94570d}
+body.light-mode #page-traffic .ua-expired{color:#b72c4d}
+@media(max-width:960px){#page-traffic .line{grid-template-columns:1.1fr 1.4fr 1fr 1fr .9fr 48px}}
+@media(max-width:730px){
+ #page-traffic .line{grid-template-columns:minmax(0,1fr) auto auto}
+ #page-traffic .thead{display:none}
+ #page-traffic .brand span{font-size:14px}
+ #page-traffic .brand img{width:35px;margin-right:4px}
+ #page-traffic .tools #ua-reset{flex:0 0 auto}
+ #page-traffic .tools select{max-width:44%}
+ #page-traffic .tools input{font-size:14px}
+ #page-traffic #ua-list{scroll-margin-top:80px}
+ #page-traffic .tile b{font-size:17px}
+ #page-traffic .tiles{gap:8px}
+ #page-traffic .tile{padding:9px}
+ #page-traffic .tile .stat{gap:3px}
+ #page-traffic .tile span{font-size:11px}
+ #page-traffic .rank .who{width:80px}
+ #page-traffic .rank b{width:70px}
+ #page-traffic .graphs .row{flex-wrap:wrap}
+ #page-traffic .rank .n{width:17px}
+ #page-traffic .rank .ka-flag{width:16px}
+}
+</style>
 </head>
 <body>
 <div class="bg-fixed"></div>
@@ -5535,7 +5715,7 @@ body[dir=ltr] #mo-add .stats{direction:ltr}
       </button>
       <button class="nav-item" data-page="traffic">
         <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="square" stroke-linejoin="miter" overflow="visible"><path d="M2 13h5l4-10 4 17 3-7h4 M17 6h4v4"/></svg>
-        <span class="nav-label" data-en="Traffic" data-fa="ترافیک">Traffic</span>
+        <span class="nav-label" data-en="Analytics" data-fa="تحلیل">تحلیل</span>
       </button>
       <button class="nav-item" data-page="addresses">
         <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="square" stroke-linejoin="miter" overflow="visible"><path d="M12 2l8 4.8v9.5L12 22l-8-5.7V6.8z M8 12l3 3 5-6"/></svg>
@@ -5647,6 +5827,8 @@ body[dir=ltr] #mo-add .stats{direction:ltr}
         </div>
         <div class="kr-meta">
           <div class="kr-total" title="Asia/Tehran"><span data-en="Today" data-fa="مصرف امروز">مصرف امروز</span><b id="kr-today">–</b></div>
+          <div class="kr-total"><span data-fa="کل ترافیک" data-en="Total traffic">کل ترافیک</span><b id="t-tr">–</b></div>
+          <div class="kr-total"><span data-fa="کل درخواست‌ها" data-en="Total requests">کل درخواست‌ها</span><b id="t-rq">–</b></div>
           <div class="kr-legend"><span class="kr-down" data-en="Download" data-fa="دانلود">دانلود</span><span class="kr-up" data-en="Upload" data-fa="آپلود">آپلود</span></div>
         </div>
         <div class="chart-container"><canvas id="tc" role="img" aria-label="Download / Upload"></canvas><div id="kr-empty" role="status"><span>…</span></div></div>
@@ -5687,19 +5869,34 @@ body[dir=ltr] #mo-add .stats{direction:ltr}
 
     <!-- Traffic -->
     <section class="page" id="page-traffic">
-      <div class="page-header"><div><div class="page-title" data-en="Traffic" data-fa="ترافیک">Traffic</div><div class="page-sub" data-en="Statistics & Inbound comparison" data-fa="آمار و مقایسه مصرف کاربران">Statistics & Inbound comparison</div></div></div>
-      <div class="grid-2" style="margin-bottom:14px">
-        <div class="card">
-          <div class="sl-item"><span class="sl-k" data-en="Total Traffic" data-fa="کل ترافیک">Total Traffic</span><span class="sl-v" id="t-tr">-</span></div>
-          <div class="sl-item"><span class="sl-k" data-en="Total Requests" data-fa="کل درخواست‌ها">Total Requests</span><span class="sl-v" id="t-rq">-</span></div>
-          <div class="sl-item"><span class="sl-k" data-en="Uptime" data-fa="آپتایم">Uptime</span><span class="sl-v" id="t-up">-</span></div>
-        </div>
-        <div class="card">
-          <div class="card-hd"><div class="card-title" data-en="Inbound Traffic Share" data-fa="سهم ترافیک کاربران">Inbound Traffic Share</div></div>
-          <div class="chart-container"><canvas id="inbound-chart"></canvas></div>
-        </div>
-      </div>
-    </section>
+  <header>
+    <div><h1 data-fa="تحلیل کاربران" data-en="User analytics">تحلیل کاربران</h1></div>
+    <div class="brand"><img id="ua-logo" alt="" width="48"><span lang="ja">カラス</span></div>
+  </header>
+  <small id="ua-notice" role="status"></small>
+  <div id="ua-tiles" class="grid tiles"></div>
+  <div class="grid graphs">
+    <div class="box"><div class="row"><h2 data-fa="پرمصرف‌ترین کاربران" data-en="Top users">پرمصرف‌ترین کاربران</h2><small data-fa="مصرف ثبت‌شده" data-en="Recorded usage">مصرف ثبت‌شده</small></div><div id="ua-bars"></div></div>
+    <div class="box"><div class="row"><h2 data-fa="وضعیت سهمیه‌ها" data-en="Quota status">وضعیت سهمیه‌ها</h2><small data-fa="تعداد کاربران" data-en="Users">تعداد کاربران</small></div>
+    <div class="ring" id="ua-ring"><div class="core"><strong id="ua-total"></strong><small data-fa="کل کاربران" data-en="Total users">کل کاربران</small></div></div><div id="ua-legend"></div></div>
+  </div>
+  <div class="box" id="ua-list">
+    <div class="row tableHead"><h2 id="ua-title"></h2><div class="tools">
+      <input id="ua-search" type="search" data-ph-fa="جست‌وجوی نام کاربر" data-ph-en="Search users" aria-label="جست‌وجوی نام کاربر / Search users">
+      <select id="ua-sort" aria-label="مرتب‌سازی / Sort">
+        <option value="use" data-fa="بیشترین مصرف" data-en="Most usage">بیشترین مصرف</option>
+        <option value="left" data-fa="کمترین حجم باقی‌مانده" data-en="Least data left">کمترین حجم باقی‌مانده</option>
+        <option value="days" data-fa="نزدیک‌ترین انقضا" data-en="Earliest expiry">نزدیک‌ترین انقضا</option>
+        <option value="ratio" data-fa="بیشترین درصد مصرف" data-en="Highest usage %">بیشترین درصد مصرف</option>
+      </select>
+      <button class="reset" id="ua-reset" data-fa="پاک کردن فیلتر" data-en="Clear filters">پاک کردن فیلتر</button>
+    </div></div>
+    <div id="ua-filters" class="filter"></div>
+    <div class="line thead"><span data-fa="نام کاربر" data-en="User">نام کاربر</span><span data-fa="مصرف از سهمیه" data-en="Usage / quota">مصرف از سهمیه</span><span data-fa="باقی‌مانده" data-en="Remaining">باقی‌مانده</span><span data-fa="اعتبار" data-en="Validity">اعتبار</span><span data-fa="وضعیت حجم" data-en="Usage %">وضعیت حجم</span><span data-fa="ویرایش" data-en="Edit">ویرایش</span></div>
+    <div id="ua-rows"></div><div id="ua-empty" class="ua-empty" hidden></div>
+  </div>
+  <footer data-fa="نقطهٔ سبز یعنی آنلاین در ۳۰ ثانیهٔ اخیر. مصرف هر کاربر از آخرین بازنشانی حجم محاسبه می‌شود." data-en="Green means online in the last 30 seconds. Usage is measured since each user’s last reset."></footer>
+</section>
 
     <!-- Nodes -->
     <section class="page" id="page-nodes">
@@ -5983,7 +6180,7 @@ body[dir=ltr] #mo-add .stats{direction:ltr}
 <label for="nc" data-fa="انتخاب سریع سقف آی‌پی" data-en="Quick IP limit">انتخاب سریع سقف آی‌پی</label>
       <div class="ip-picks" dir="ltr"><button type="button" data-cap="1" aria-pressed="false">1</button><button type="button" data-cap="2" aria-pressed="false">2</button><button type="button" data-cap="3" aria-pressed="false">3</button><button type="button" data-cap="4" aria-pressed="false">4</button><button type="button" data-cap="5" aria-pressed="false">5</button><button type="button" data-cap="0" aria-pressed="false">∞</button></div>
 </div></section>
-<aside><div class="inner"><div class="art"><span class="brand">KARASU</span><span class="live"><span data-fa="پیش‌نمایش زنده" data-en="Live preview">پیش‌نمایش زنده</span></span>
+<aside><div class="inner"><div class="art"><span class="brand" lang="ja">カラス</span><span class="live"><span data-fa="پیش‌نمایش زنده" data-en="Live preview">پیش‌نمایش زنده</span></span>
 <svg viewBox="0 0 300 176" aria-hidden="true">
 <defs>
 <linearGradient id="wave"><stop stop-color="#9d67ff"/><stop offset=".25" stop-color="#c6a4ff"/><stop offset=".5" stop-color="#6a3aba" stop-opacity=".04"/><stop offset=".78" stop-color="#9d70fe"/><stop offset="1" stop-color="#c49aff"/></linearGradient>
@@ -6198,22 +6395,6 @@ let allLinks=[];
 let cf='all';
 let sData={};
 let tChart=null;
-let iChart=null;
-
-// Generates visually distinct colors using the golden-angle rotation so that
-// adjacent chart segments never look alike, regardless of how many users exist.
-function genDistinctColors(n){
-  const colors=[];
-  const GOLDEN_ANGLE=137.508;
-  const startHue=45; // start near gold to match theme, then spread out
-  for(let i=0;i<n;i++){
-    const hue=(startHue+i*GOLDEN_ANGLE)%360;
-    const sat=70+((i*17)%20);   // 70-90%
-    const light=48+((i*11)%16); // 48-64%
-    colors.push(`hsl(${hue.toFixed(1)},${sat}%,${light}%)`);
-  }
-  return colors;
-}
 let allAddrs=[];
 // Delegated lighting also works for newly rendered cards. Never capture pointers or cancel taps.
 (function karasuGlow(){
@@ -6280,6 +6461,7 @@ function setLang(l){
     if(v)el.placeholder=v;
   });
   kaUpdate();
+  userAnalytics.render();
   filterLinks();
   krShowMeters(krMeterSample);updChartColors();updChart();
 }
@@ -6524,11 +6706,125 @@ document.querySelectorAll('.nav-item[data-page]').forEach(el=>{
   el.addEventListener('click',()=>switchPage(el.dataset.page));
 });
 
+$m('ua-logo').src=document.querySelector('link[rel=icon]').href;
+// Consumption analysis shares the existing links poll and client editor.
+const userAnalytics=(()=>{
+  const root=$m('page-traffic'), el=id=>$m('ua-'+id), tr=kiText;
+  const colors=['#68dfbd','#bd9aff','#ffc275','#ff879e','#a1b5ee'];
+  const paint=i=>'--c:'+colors[i]+';--wash:'+colors[i]+'15';
+  const paths=['M2 12h4l4-9 4 18 4-9h4','M7 20V4m-5 5 5-5 5 5m5-5v16m-5-5 5 5 5-5','M3 17a10 10 0 1 1 18 0M12 13l5-5M6 17h12','M7 3v4M17 3v4M3 10h18M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M12 13v3l2 1','M14 5l5 5M4 20l5-1L21 7a2 2 0 0 0-5-5L4 14z'];
+  const icon=i=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[i]+'"/></svg>';
+  const num=n=>n.toLocaleString(lang==='fa'?'fa-IR':'en-US',{maximumFractionDigits:1});
+  const size=n=>'<bdi dir="ltr">'+krSize(n)+'</bdi>';
+  const rules={
+    all:()=>true,online:u=>u.online,high:u=>u.ratio>=.9,
+    soon:u=>u.time>0&&u.time<=3*86400000,zero:u=>!u.use,
+    normal:u=>u.use>0&&u.ratio<.9
+  };
+  const sorts={use:(a,b)=>b.use-a.use,left:(a,b)=>a.left-b.left,
+    days:(a,b)=>a.time-b.time,ratio:(a,b)=>b.ratio-a.ratio};
+  let rows=[],filter='all',loaded=false,failed=false;
+  function labels(){
+    return {all:tr('همه','All'),online:tr('آنلاین','Online'),high:tr('مصرف ۹۰٪ و بیشتر','90% used or more'),
+      soon:tr('تا ۳ روز اعتبار','Expires in 3 days'),zero:tr('بدون مصرف','No usage'),
+      normal:tr('زیر ۹۰٪ یا نامحدود','Below 90% or unlimited')};
+  }
+  const count=k=>rows.filter(rules[k]).length;
+  function render(){
+    if(!root.classList.contains('active'))return;
+    const now=Date.now(), names=labels();
+    rows=allLinks.map(l=>{
+      const use=Math.max(0,Number(l.used_bytes)||0),cap=Math.max(0,Number(l.limit_bytes)||0);
+      const date=Date.parse(l.expires_at);
+      return {uid:l.uuid,name:String(l.label||'—'),use,cap,ratio:cap?use/cap:0,
+        left:cap?Math.max(0,cap-use):Infinity,time:Number.isFinite(date)?date-now:Infinity,
+        online:l.active_ips==null?null:l.active_ips>0};
+    });
+    const known=loaded&&rows.every(u=>u.online!==null);
+    const total=rows.reduce((s,u)=>s+u.use,0);
+    el('notice').textContent=failed?tr('به‌روزرسانی انجام نشد. اعداد ممکن است قدیمی باشند.','Refresh failed. Values may be out of date.'):
+      !loaded?tr('در حال دریافت اطلاعات…','Loading…'):!known?tr('وضعیت آنلاین در دسترس نیست.','Online status unavailable.'):'';
+    const users=k=>loaded?num(count(k))+tr(' کاربر',' users'):'—';
+    const tiles=[
+      ['online',tr('کاربران آنلاین','Online users'),known?num(count('online'))+tr(' از ',' of ')+num(rows.length):'—'],
+      ['all',tr('مجموع مصرف','Total usage'),loaded?size(total):'—'],
+      ['high',names.high,users('high')],['soon',tr('انقضا تا ۳ روز','Expiring in 3 days'),users('soon')]];
+    el('tiles').innerHTML=tiles.map(([k,t,val],i)=>`<button type="button" class="tile" style="${paint(i)}" data-jump="${k}"><div class="stat"><div><span>${t}</span><br><b>${val}</b></div><div class="icon">${icon(i)}</div></div></button>`).join('');
+    const top=rows.filter(u=>u.use>0).sort(sorts.use).slice(0,8);
+    el('bars').innerHTML=top.map((u,i)=>`<div class="rank"><span class="n">${num(i+1)}</span><bdi class="who" dir="auto"></bdi><div class="rail"><i style="width:${100*u.use/top[0].use}%"></i></div><b>${size(u.use)}</b></div>`).join('')||
+      '<p class="ua-empty">'+(loaded?tr('هنوز مصرفی ثبت نشده','No usage recorded yet'):'—')+'</p>';
+    el('bars').querySelectorAll('.who').forEach((node,i)=>{node.title=top[i].name;kaName(node,top[i].name)});
+    el('total').textContent=loaded?num(rows.length):'—';
+    let start=0;
+    const arcs=[];
+    el('legend').innerHTML=['normal','high','zero'].map((k,i)=>{
+      const c=[1,2,4][i],n=count(k),end=start+360*n/(rows.length||1);
+      if(n){
+        const gap=Math.min(2,(end-start)*.08);
+        arcs.push(colors[c]+' '+start+'deg '+(end-gap)+'deg,var(--ua-card) '+(end-gap)+'deg '+end+'deg');
+      }
+      start=end;
+      return `<button class="legend" data-jump="${k}" style="${paint(c)}"><span><i class="dot"></i>${names[k]}</span><b>${loaded?num(n):'—'}</b></button>`;
+    }).join('');
+    el('ring').style.background=arcs.length?'conic-gradient('+arcs.join(',')+')':'var(--ua-rail)';
+    table();
+  }
+  function table(){
+    const query=el('search').value.trim().toLowerCase(),names=labels();
+    const users=rows.filter(u=>rules[filter](u)&&u.name.toLowerCase().includes(query)).sort(sorts[el('sort').value]);
+    el('title').textContent=tr('کاربران','Users')+' · '+(loaded?num(users.length):'—');
+    el('filters').innerHTML=Object.keys(names).filter(k=>k!=='normal'||filter===k).map(k=>
+      `<button class="${filter===k?'on':''}" aria-pressed="${filter===k}" data-filter="${k}">${names[k]}</button>`).join('');
+    const frag=document.createDocumentFragment();
+    for(const u of users){
+      const c=rules.high(u)?2:u.use?0:4;
+      const online=u.online==null?tr('نامشخص','Unknown'):u.online?names.online:tr('آفلاین','Offline');
+      const days=u.time===Infinity?tr('بدون انقضا','No expiry'):u.time<=0?tr('منقضی','Expired'):
+        num(Math.ceil(u.time/86400000))+tr(' روز',' days');
+      const quota=u.cap?size(u.use)+tr(' از ',' of ')+size(u.cap):size(u.use)+' · '+tr('نامحدود','Unlimited');
+      const status=!u.use?names.zero:!u.cap?tr('نامحدود','Unlimited'):u.ratio<.001?tr('کمتر از ۰٫۱٪','<0.1%'):num(Math.floor(u.ratio*1000)/10)+tr('٪','%');
+      const line=document.createElement('div');
+      line.className='line';
+      line.innerHTML=`<div class="user"><i class="dot" title="${online}" aria-label="${online}" style="--c:${u.online==null?'#aaaaaa':u.online?colors[0]:'#656476'}"></i><b dir="auto"></b></div>
+        <div class="usage" style="${paint(c)}">${quota}${u.cap?'<div class="rail"><i style="width:'+Math.min(100,u.ratio*100)+'%"></i></div>':''}</div>
+        <div data-left="${tr('باقی‌مانده','Left')}">${u.cap?size(u.left):tr('نامحدود','Unlimited')}</div>
+        <div class="${u.time<=0?'ua-expired':rules.soon(u)?'warn':''}">${days}</div>
+        <div class="pill" style="${paint(c)}">${status}</div><button type="button" class="edit">${icon(4)}</button>`;
+      const name=line.querySelector('.user b'),edit=line.querySelector('.edit');
+      kaName(name,u.name);name.title=u.name;
+      edit.title=tr('ویرایش ','Edit ')+u.name;
+      edit.setAttribute('aria-label',edit.title);edit.onclick=()=>showEditMo(u.uid);
+      frag.appendChild(line);
+    }
+    const list=el('rows');
+    list.textContent='';list.appendChild(frag);
+    el('empty').hidden=users.length>0;
+    el('empty').textContent=!loaded?'—':filter==='online'&&rows.some(u=>u.online==null)?tr('وضعیت آنلاین در دسترس نیست','Online status unavailable'):
+      rows.length?tr('کاربری با این مشخصات پیدا نشد.','No matching users.'):tr('هنوز کلاینتی ایجاد نشده.','No clients yet.');
+  }
+  root.addEventListener('click',e=>{
+    const b=e.target.closest('button[data-filter],button[data-jump]');
+    if(!b)return;
+    filter=b.dataset.jump||b.dataset.filter;
+    if(b.dataset.jump){
+      el('search').value='';
+      el('sort').value=filter==='high'?'ratio':filter==='soon'?'days':'use';
+    }
+    table();
+    if(b.dataset.jump)el('list').scrollIntoView({behavior:'smooth',block:'start'});
+  });
+  el('search').oninput=table;el('sort').onchange=table;
+  el('reset').onclick=()=>{filter='all';el('search').value='';el('sort').value='use';table()};
+  return {render,update(ok){failed=!ok;if(ok)loaded=true;render()}};
+})();
+
 function switchPage(id){
+  $m('page-traffic').parentElement.classList.toggle('ua-open',id==='traffic');
   if(id==='inbounds'&&!kiWatching)kiRefresh();
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   const target=$m('page-'+id);
   if(target)target.classList.add('active');
+  if(id==='traffic')userAnalytics.render();
   krMetersSync();
   document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.page===id));
 }
@@ -6578,7 +6874,7 @@ function filterLinks(){
   renderLinks(r);
 }
 
-function processAlertsAndCharts(){
+function processAlerts(){
   const alertsList=$m('alerts-list');
   const alertsBox=$m('alerts-box');
   alertsList.innerHTML='';
@@ -6603,13 +6899,6 @@ function processAlertsAndCharts(){
   });
   alertsBox.style.display=alertCount>0?'block':'none';
 
-  if(iChart){
-    const sorted=[...allLinks].sort((a,b)=>(b.used_bytes||0)-(a.used_bytes||0)).slice(0,8);
-    iChart.data.labels=sorted.map(x=>x.label);
-    iChart.data.datasets[0].data=sorted.map(x=>Math.round((x.used_bytes||0)/(1024*1024)));
-    iChart.data.datasets[0].backgroundColor=genDistinctColors(sorted.length);
-    iChart.update();
-  }
 }
 
 // A single responsive card grid, shared by mobile and desktop.
@@ -6729,7 +7018,7 @@ function renderLinks(links){
         `<button type="button" data-ki="more" class="ki-action ki-more" aria-label="${kiText('گزینه‌های بیشتر','More options')}" aria-expanded="false">${kiIcon('more')}</button><div class="ki-pop" hidden>${action('del',kiText('حذف اینباند','Delete inbound'))}</div>`;
     }
   });
-  previous.forEach(el=>el.remove());processAlertsAndCharts();
+  previous.forEach(el=>el.remove());processAlerts();
 }
 $m('dcards').addEventListener('click',event=>{
   const btn=event.target.closest('[data-ki]');if(!btn)return;
@@ -7657,9 +7946,9 @@ async function loadStats(){
     const nb=$m('nb');if(nb)nb.textContent=sData.links_count||0;
     
 // ═══════════════════════════════════════════════════════════
-    if($m('t-tr'))$m('t-tr').textContent=(sData.total_traffic_mb||0)+' MB';
+    if($m('t-tr'))$m('t-tr').textContent=krSize((sData.total_traffic_mb||0)*1048576);
     if($m('t-rq'))$m('t-rq').textContent=(sData.total_requests||0).toLocaleString();
-    if($m('t-up'))$m('t-up').textContent=sData.uptime||'-';
+
     updChart();
   }catch(e){if(request===krRequest){
     const online=$m('sv-online');if(online)online.textContent='—';
@@ -7676,9 +7965,9 @@ async function loadLinks(){
     if(!r.ok)throw new Error();
     const d=await r.json();
     if(ticket!==kiLoadId)return;
-    allLinks=d.links||[];filterLinks();
+    allLinks=d.links||[];userAnalytics.update(true);filterLinks();
   }catch(e){if(ticket===kiLoadId){
-    for(const l of allLinks)l.active_ips=null;
+    for(const l of allLinks)l.active_ips=null;userAnalytics.update(false);
     filterLinks();
   }}
 }
@@ -7739,17 +8028,6 @@ function initChart(){
         y:{beginAtZero:true,grid:{color:'#88889b20'},border:{display:false},ticks:{maxTicksLimit:6,font:{size:10},callback:v=>krSize(v,1)}}}
     }
   });
-  const ctx2=$m('inbound-chart');
-  if(ctx2&&!iChart){
-    iChart=new Chart(ctx2,{
-      type:'doughnut',
-      data:{labels:[],datasets:[{data:[],
-        backgroundColor:[],
-        borderWidth:0}]},
-      options:{responsive:true,maintainAspectRatio:false,
-        plugins:{legend:{display:true,position:'right',labels:{color:'rgba(255,255,255,0.6)',font:{size:10}}}}}
-    });
-  }
   updChartColors();
 }
 
@@ -7969,7 +8247,7 @@ window.addEventListener('offline',()=>{
   if(!isAuthenticated)return;
   ++krRequest;++kiLoadId;
   const el=$m('sv-online');if(el)el.textContent='—';
-  allLinks.forEach(l=>l.active_ips=null);filterLinks();
+  allLinks.forEach(l=>l.active_ips=null);userAnalytics.update(false);filterLinks();
 });
 
 // ── Panel update notifications (checks GitHub for new releases) ────────
