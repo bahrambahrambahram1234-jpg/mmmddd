@@ -3035,102 +3035,50 @@ async def generate_landing_page(link: dict, uid: str, addresses: list[str]) -> s
     <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
         *{{margin:0;padding:0;box-sizing:border-box}}
-        :root{{
-            --gold:#3b82f6;--gold2:#60a5fa;--gold3:#2563eb;
-            --gold-dim:rgba(59,130,246,0.15);--gold-glow:0 0 24px rgba(59,130,246,0.3);
-            --bg:#060b16;--bg2:#0a1220;--bg3:#111b2e;
-            --surface:rgba(15,25,45,0.55);--surface2:rgba(20,35,60,0.45);
-            --border:rgba(96,165,250,0.18);--border2:rgba(96,165,250,0.35);
-            --text:rgba(255,255,255,0.94);--text2:rgba(147,197,253,0.85);--text3:rgba(255,255,255,0.45);
+        :root{{--mint:0,235,151;--violet:151,69,255;--green-dim:#102b23;
+            --gold:#79efc9;--gold2:#caf8ef;--gold3:#b892ff;
+            --gold-dim:rgba(118,237,199,0.15);--gold-glow:0 0 24px rgba(118,237,199,0.3);
+            --bg:#08080b;--bg2:#0e0e12;--bg3:#191920;
+            --surface:rgba(11,11,16,0.55);--surface2:rgba(28,27,35,0.45);
+            --border:rgba(185,160,230,0.18);--border2:rgba(185,160,230,0.35);
+            --text:rgba(255,255,255,0.94);--text2:rgba(222,213,241,0.85);--text3:#aba9b6;
             --green:#4ade80;--red:#f87171;--yellow:#fbbf24;
         }}
         html,body{{height:100%;background:var(--bg);font-family:'Vazirmatn','Inter',sans-serif;color:var(--text)}}
         body{{padding:0;display:flex;flex-direction:column;align-items:center;min-height:100vh;overflow-x:hidden}}
 
-        /* Glass orbs background */
-        .bg-glow{{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;
-            background:
-              radial-gradient(ellipse 80% 60% at 10% 20%,rgba(37,99,235,0.35),transparent 50%),
-              radial-gradient(ellipse 60% 50% at 90% 10%,rgba(59,130,246,0.25),transparent 45%),
-              radial-gradient(ellipse 70% 55% at 70% 85%,rgba(29,78,216,0.3),transparent 50%),
-              radial-gradient(ellipse 50% 40% at 20% 80%,rgba(96,165,250,0.15),transparent 45%),
-              linear-gradient(160deg,#060b16 0%,#0a1628 40%,#0c1a30 100%);}}
-        .bg-glow::before{{content:"";position:absolute;width:420px;height:420px;border-radius:50%;
-            top:-80px;left:-60px;background:radial-gradient(circle,rgba(59,130,246,0.4),transparent 70%);
-            filter:blur(40px);animation:orbFloat 12s ease-in-out infinite;}}
-        .bg-glow::after{{content:"";position:absolute;width:360px;height:360px;border-radius:50%;
-            bottom:-40px;right:-40px;background:radial-gradient(circle,rgba(37,99,235,0.35),transparent 70%);
-            filter:blur(50px);animation:orbFloat 15s ease-in-out infinite reverse;}}
-        @keyframes orbFloat{{
-            0%,100%{{transform:translate(0,0) scale(1)}}
-            50%{{transform:translate(30px,20px) scale(1.08)}}
-        }}
-        .grid-bg{{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0.4;
-            background-image:linear-gradient(rgba(96,165,250,0.04) 1px,transparent 1px),
-                             linear-gradient(90deg,rgba(96,165,250,0.04) 1px,transparent 1px);
-            background-size:48px 48px;}}
-        .shooting-stars{{display:none}}
-        .starfield{{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}}
-        .starfield .s{{position:absolute;border-radius:50%;
-            background:radial-gradient(circle,rgba(147,197,253,0.9),rgba(59,130,246,0.3) 40%,transparent 70%);
-            animation-name:orbPulse;animation-timing-function:ease-in-out;animation-iteration-count:infinite}}
-        @keyframes orbPulse{{0%,100%{{opacity:.25;transform:scale(1)}}50%{{opacity:.7;transform:scale(1.15)}}}}
-        /* Blue orbs - gently floating & pulsing in subscription page */
-        .blue-orb{{
-            position:fixed;border-radius:50%;pointer-events:none;z-index:0;
-            background:radial-gradient(circle,rgba(59,130,246,0.55),rgba(37,99,235,0.22) 45%,transparent 72%);
-            filter:blur(40px);
-            opacity:0.5;
-        }}
-        .orb-1{{
-            width:300px;height:300px;top:-70px;left:-80px;
-            animation:orbFloat1 22s ease-in-out infinite, orbPulse1 8s ease-in-out infinite;
-        }}
-        .orb-2{{
-            width:240px;height:240px;top:35%;right:-70px;
-            animation:orbFloat2 26s ease-in-out infinite, orbPulse2 10s ease-in-out infinite;
-        }}
-        .orb-3{{
-            width:260px;height:260px;bottom:-80px;left:25%;
-            animation:orbFloat3 24s ease-in-out infinite, orbPulse3 9s ease-in-out infinite;
-        }}
-        .orb-4{{
-            width:200px;height:200px;top:15%;left:15%;
-            animation:orbFloat4 28s ease-in-out infinite, orbPulse4 11s ease-in-out infinite;
-        }}
-        @keyframes orbFloat1{{
-            0%,100%{{transform:translate(0,0) scale(1)}}
-            50%{{transform:translate(15px,10px) scale(1.03)}}
-        }}
-        @keyframes orbFloat2{{
-            0%,100%{{transform:translate(0,0) scale(1)}}
-            50%{{transform:translate(-18px,-12px) scale(1.04)}}
-        }}
-        @keyframes orbFloat3{{
-            0%,100%{{transform:translate(0,0) scale(1)}}
-            50%{{transform:translate(20px,-15px) scale(1.03)}}
-        }}
-        @keyframes orbFloat4{{
-            0%,100%{{transform:translate(0,0) scale(1)}}
-            50%{{transform:translate(-12px,18px) scale(1.05)}}
-        }}
-        @keyframes orbPulse1{{
-            0%,100%{{opacity:0.45}}
-            50%{{opacity:0.75}}
-        }}
-        @keyframes orbPulse2{{
-            0%,100%{{opacity:0.55}}
-            50%{{opacity:0.30}}
-        }}
-        @keyframes orbPulse3{{
-            0%,100%{{opacity:0.40}}
-            50%{{opacity:0.70}}
-        }}
-        @keyframes orbPulse4{{
-            0%,100%{{opacity:0.50}}
-            50%{{opacity:0.25}}
-        }}
-        @media (prefers-reduced-motion: reduce){{
+        
+        .bg-glow,.starfield{{position:fixed;top:0;bottom:0;left:0;right:0;overflow:hidden;pointer-events:none;z-index:0}}
+        .blue-orb,.shooting-stars{{display:none}}
+        .starfield .s{{position:absolute;border-radius:50%;background:#fff;opacity:.25;animation:loginTwinkle 3s ease-in-out infinite;box-shadow:0 0 6px #cac0ff80}}
+        @keyframes loginTwinkle{{0%,100%{{opacity:.1}}50%{{opacity:.48}}}}
+.grid-bg{{
+  content:"";position:fixed;top:0;bottom:0;left:0;right:0;pointer-events:none;z-index:0;
+  --pitch:clamp(23px,3.85vmin,44px);
+  background:repeating-radial-gradient(circle at 103% -4%,
+    transparent 0,rgba(196,210,231,.12) .85px,transparent 1.8px,transparent var(--pitch));
+  --fade:radial-gradient(circle farthest-corner at 103% -4%,#000 0%,rgba(0,0,0,.88) 32%,rgba(0,0,0,.38) 61%,transparent 85%);
+  -webkit-mask-image:var(--fade);mask-image:var(--fade);
+}}
+.bg-glow::before,.bg-glow::after{{
+  content:'';position:absolute;z-index:0;pointer-events:none;border-radius:50%;
+  width:clamp(310px,65vmax,1080px);height:clamp(310px,65vmax,1080px);
+  background:radial-gradient(closest-side,rgba(var(--orb),var(--peak)),rgba(var(--orb),var(--mid)) 35%,rgba(var(--orb),.035) 66%,rgba(var(--orb),0) 100%);
+  animation:loginDrift 19s ease-in-out infinite alternate;
+}}
+.bg-glow::before{{
+  --orb:var(--mint);--peak:.25;--mid:.115;--dx:4%;--dy:3%;
+  top:10%;left:8%;margin:-32.5vmax 0 0 -32.5vmax;margin:clamp(-540px,-32.5vmax,-155px) 0 0 clamp(-540px,-32.5vmax,-155px);
+}}
+.bg-glow::after{{
+  --orb:var(--violet);--peak:.39;--mid:.185;--dx:-4%;--dy:-3%;
+  bottom:10%;right:8%;margin:0 clamp(-540px,-32.5vmax,-155px) clamp(-540px,-32.5vmax,-155px) 0;animation-duration:23s;
+}}
+@keyframes loginDrift{{
+  from{{transform:translate(0,0) scale(.98);opacity:.90}}
+  to{{transform:translate(var(--dx),var(--dy)) scale(1.06);opacity:1}}
+}}
+@media (prefers-reduced-motion: reduce){{
             .bg-glow::before,.bg-glow::after{{animation:none}}
             .starfield .s{{animation:none;opacity:.4}}
         }}
@@ -3141,29 +3089,27 @@ async def generate_landing_page(link: dict, uid: str, addresses: list[str]) -> s
         /* Header */
         .header{{text-align:center;padding:24px 0 20px}}
         .header-logo{{display:inline-flex;align-items:center;gap:10px;margin-bottom:8px}}
-        .header-title{{font-size:22px;font-weight:900;letter-spacing:3px;
-            background:linear-gradient(135deg,#fff,var(--gold));
-            -webkit-background-clip:text;-webkit-text-fill-color:transparent}}
+        .header-title{{display:block;width:84px;height:70px;font-size:0;letter-spacing:0;background:center/contain no-repeat url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNDQgMTIwIiB3aWR0aD0iMTQ0IiBoZWlnaHQ9IjEyMCIgY2xhc3M9ImthcmFzdS1tYXJrIiBhcmlhLWhpZGRlbj0idHJ1ZSIgZm9jdXNhYmxlPSJmYWxzZSI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImtyLWVkZ2UiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4MT0iMzgiIHkxPSIxNyIgeDI9Ijc5IiB5Mj0iMTAyIj4KICAgICAgPHN0b3Agc3RvcC1jb2xvcj0iIzY0ZWZiYyIvPjxzdG9wIG9mZnNldD0iLjQzIiBzdG9wLWNvbG9yPSIjY2FmOGVmIi8+PHN0b3Agb2Zmc2V0PSIuNzUiIHN0b3AtY29sb3I9IiNiYzliZmYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM5OTUyZWQiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImtyLWluayIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiIHgxPSI0MiIgeTE9IjEwIiB4Mj0iNjciIHkyPSIxMDQiPgogICAgICA8c3RvcCBzdG9wLWNvbG9yPSIjMTk0ODNmIi8+PHN0b3Agb2Zmc2V0PSIuMzMiIHN0b3AtY29sb3I9IiMxMDFiMjIiLz48c3RvcCBvZmZzZXQ9Ii41OSIgc3RvcC1jb2xvcj0iIzBiMGIxMyIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzI4MTY0MSIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0ia3ItcXVpbGwiIHgxPSIwIiB5MT0iMSIgeDI9Ii44IiB5Mj0iLjIiPgogICAgICA8c3RvcCBzdG9wLWNvbG9yPSIjYWY3NGZmIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjOTI3MWVkIiBzdG9wLW9wYWNpdHk9IjAiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgPC9kZWZzPgogIDxwYXRoIGZpbGw9InVybCgja3ItaW5rKSIgc3Ryb2tlPSJ1cmwoI2tyLWVkZ2UpIiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZD0iTTcgODBDMjAgNjMgMjAgMzkgMzMgMjRDNDkgNSA3NiA0IDk0IDMwQzExNyAzNSAxMzIgNDQgMTM4IDYxUTEyNiA1NSAxMDUgNTdMODggNjBRNzkgNjkgODEgODVMNzQgODBRNzEgOTggNTQgMTEyTDU3IDk0TDM0IDEwNUw0NCA4NEwxNyA5NUwyOSA3MVoiLz4KICA8cGF0aCBmaWxsPSIjNmJlZWMzIiBkPSJNMjIgNThRMzYgNSA3MiAxN0M0OCAxNSAzNyAzOCAyMiA1OFoiLz4KICA8cGF0aCBmaWxsPSIjNWZiZGFkIiBvcGFjaXR5PSIuNTgiIGQ9Ik0zMCA1OVE0NSAyMyA2NyAyMlE0OCAyOCAzMCA1OVoiLz4KICA8cGF0aCBmaWxsPSJ1cmwoI2tyLXF1aWxsKSIgZD0iTTE5IDkwTDY0IDQyUTUyIDcyIDE5IDkwTTM3IDEwMEw3NCA1M1E2NSA4MyAzNyAxMDBNNTYgMTA4TDc2IDY3UTcyIDk1IDU2IDEwOCIvPgogIDxwYXRoIGZpbGw9IiMwYTBjMTIiIGQ9Ik00OSA0MlE3MyAyNiA5NCAzMEw4NiA1Mkw1NCA1NEw2NCA0M1oiLz4KICA8cGF0aCBmaWxsPSJ1cmwoI2tyLWVkZ2UpIiBkPSJNOTIgMzJRMTE5IDM3IDEzNCA1NlExMTEgNDQgODQgNDdaIi8+CiAgPHBhdGggZmlsbD0iIzM1NTQ1OSIgZD0iTTg4IDQ0TDk4IDM2TDEwNCAzOEw5NiAzOVoiLz4KICA8cGF0aCBmaWxsPSIjYWNhNGNjIiBkPSJNODQgNTFRMTA4IDQ4IDEyOSA1NFExMDkgNTIgODggNThaIi8+CiAgPHBhdGggZmlsbD0iIzY4ZmFjMSIgZD0iTTYxIDM2UTcyIDM2IDgyIDQxUTY5IDUxIDYxIDM2WiIvPgogIDxjaXJjbGUgY3g9IjcyIiBjeT0iNDAiIHI9IjMiIGZpbGw9IiMwOTEzMTUiLz48Y2lyY2xlIGN4PSI3My40IiBjeT0iMzkuNCIgcj0iMS4xNSIgZmlsbD0id2hpdGUiLz4KPC9zdmc+);filter:drop-shadow(-5px -3px 13px #00eb971f) drop-shadow(5px 7px 14px #9745ff2b)}}
         .header-sub{{font-size:11px;color:var(--text3);letter-spacing:2px;text-transform:uppercase}}
 
     /* Usage card (new) */
     .ring-card{{
-      background:rgba(15,30,55,0.5);border:1px solid rgba(96,165,250,0.22);border-radius:20px;
+      background:rgba(17,17,22,0.5);border:1px solid rgba(185,160,230,0.22);border-radius:20px;
       padding:20px 18px;margin-bottom:14px;
       backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
       box-shadow:0 8px 32px rgba(0,0,0,0.35),inset 0 1px 0 rgba(255,255,255,0.06);
       display:flex;flex-direction:column;gap:12px}}
     .usage-inner-box{{
-      background:rgba(15,25,45,0.55);border:1px solid rgba(96,165,250,0.15);
+      background:rgba(11,11,16,0.55);border:1px solid rgba(185,160,230,0.15);
       border-radius:14px;padding:14px 16px;
       transition:border-color .2s,background .2s}}
     .usage-inner-box:hover{{
-      border-color:rgba(96,165,250,0.35);background:rgba(20,35,60,0.6)}}
+      border-color:rgba(185,160,230,0.35);background:rgba(28,27,35,0.6)}}
     .usage-inner-head{{
       display:flex;align-items:center;justify-content:space-between;
       margin-bottom:10px}}
     .usage-inner-title{{
-      font-size:12px;font-weight:700;color:rgba(147,197,253,0.9);letter-spacing:.3px}}
+      font-size:12px;font-weight:700;color:rgba(222,213,241,0.9);letter-spacing:.3px}}
     .usage-inner-icon{{font-size:16px;opacity:.9}}
     .usage-inner-val{{
       display:flex;align-items:baseline;gap:6px;
@@ -3173,9 +3119,9 @@ async def generate_landing_page(link: dict, uid: str, addresses: list[str]) -> s
     .usage-sep{{
       font-size:14px;color:rgba(255,255,255,0.35);font-weight:400}}
     .usage-lim{{
-      font-size:14px;color:rgba(147,197,253,0.85);font-weight:600}}
+      font-size:14px;color:rgba(222,213,241,0.85);font-weight:600}}
     .usage-bar{{
-      height:8px;background:rgba(96,165,250,0.12);
+      height:8px;background:rgba(185,160,230,0.12);
       border-radius:4px;overflow:hidden;margin-bottom:8px}}
     .usage-bar-fill{{
       height:100%;border-radius:4px;
@@ -3185,51 +3131,51 @@ async def generate_landing_page(link: dict, uid: str, addresses: list[str]) -> s
       box-shadow:0 0 4px #a855f7,0 0 10px #a855f7,0 0 20px #a855f799,0 0 35px #a855f755}}
     .usage-inner-foot{{
       display:flex;align-items:center;justify-content:space-between;
-      font-size:10.5px;color:rgba(255,255,255,0.45);font-weight:500}}
+      font-size:10.5px;color:#aba9b6;font-weight:500}}
       
         /* QR card */
-        .qr-card{{background:rgba(15,30,55,0.45);border:1px solid rgba(96,165,250,0.2);border-radius:20px;
+        .qr-card{{background:rgba(17,17,22,0.45);border:1px solid rgba(185,160,230,0.2);border-radius:20px;
             padding:24px;margin-bottom:14px;text-align:center;
             backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
             box-shadow:0 8px 32px rgba(0,0,0,0.35),inset 0 1px 0 rgba(255,255,255,0.06)}}
             .sub-link-row{{
             display:flex;flex-direction:column;gap:8px;
-            padding:12px 0;border-bottom:1px solid rgba(96,165,250,0.1)}}
+            padding:12px 0;border-bottom:1px solid rgba(185,160,230,0.1)}}
            .sub-link-row:last-child{{border-bottom:none;padding-bottom:0}}
            .sub-link-row:first-child{{padding-top:0}}    
     .flags-display{{
       display:flex;flex-wrap:wrap;gap:8px;justify-content:center;
       padding:6px 0}}
     .flag-item{{
-      background:rgba(96,165,250,0.08);
-      border:1px solid rgba(96,165,250,0.18);
+      background:rgba(185,160,230,0.08);
+      border:1px solid rgba(185,160,230,0.18);
       border-radius:8px;
       padding:5px;
       display:flex;align-items:center;justify-content:center;
       transition:all .2s}}
     .flag-item:hover{{
-      background:rgba(96,165,250,0.15);
-      border-color:rgba(96,165,250,0.4);
+      background:rgba(185,160,230,0.15);
+      border-color:rgba(185,160,230,0.4);
       transform:translateY(-2px)}}
     .flag-item img{{
       width:34px;height:auto;border-radius:4px;display:block}}
     .flags-empty{{
-      font-size:12px;color:rgba(255,255,255,0.45);
+      font-size:12px;color:#aba9b6;
       padding:8px;text-align:center;width:100%}}           
         .qr-wrap{{background:#fff;border-radius:12px;padding:12px;display:inline-block;
-            box-shadow:0 0 24px rgba(59,130,246,0.2);margin-bottom:14px}}
+            box-shadow:0 0 24px rgba(118,237,199,0.2);margin-bottom:14px}}
         .qr-wrap img{{width:180px;height:180px;display:block;border-radius:4px}}
         .qr-label{{font-size:9px;letter-spacing:2px;color:var(--text3);text-transform:uppercase;margin-bottom:4px}}
         .sub-link-display{{font-size:11px;color:var(--gold);font-weight:600;
             background:var(--gold-dim);border:1px solid var(--border);border-radius:8px;
             padding:8px 12px;word-break:break-all;cursor:pointer;transition:all .2s}}
-        .sub-link-display:hover{{background:rgba(59,130,246,0.15);border-color:var(--border2)}}
+        .sub-link-display:hover{{background:rgba(118,237,199,0.15);border-color:var(--border2)}}
         .copy-sub-btn{{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
             padding:12px;border-radius:10px;margin-top:10px;cursor:pointer;border:none;font-family:inherit;
             font-size:14px;font-weight:700;
             background:linear-gradient(135deg,var(--gold),var(--gold2));color:#fff;
-            box-shadow:0 0 20px rgba(59,130,246,0.25);transition:all .2s}}
-        .copy-sub-btn:hover{{filter:brightness(1.1);box-shadow:0 0 30px rgba(59,130,246,0.4)}}
+            box-shadow:0 0 20px rgba(118,237,199,0.25);transition:all .2s}}
+        .copy-sub-btn:hover{{filter:brightness(1.1);box-shadow:0 0 30px rgba(118,237,199,0.4)}}
 
         /* Platform chips */
         .section-label{{font-size:9px;font-weight:800;letter-spacing:2px;color:var(--text3);
@@ -3245,14 +3191,14 @@ async def generate_landing_page(link: dict, uid: str, addresses: list[str]) -> s
 .apps-grid.show{{display:grid}}
     .app-card{{background:var(--surface2);border:1px solid var(--border);border-radius:14px;
         padding:14px;transition:all .2s;display:flex;flex-direction:column;gap:10px}}
-    .app-card:hover{{border-color:var(--border2);background:rgba(13,22,38,0.98);
-        box-shadow:0 0 16px rgba(59,130,246,0.1);transform:translateY(-2px)}}
+    .app-card:hover{{border-color:var(--border2);background:rgba(25,23,32,0.98);
+        box-shadow:0 0 16px rgba(118,237,199,0.1);transform:translateY(-2px)}}
     .app-card-head{{display:flex;align-items:center;gap:10px;cursor:pointer}}
     .app-card-actions{{display:flex;gap:6px}}
     .app-btn{{flex:1;padding:8px 10px;border-radius:8px;font-size:11px;font-weight:700;
         text-align:center;text-decoration:none;cursor:pointer;border:none;font-family:inherit;transition:all .2s}}
     .app-btn-dl{{background:var(--gold-dim);color:var(--gold);border:1px solid var(--border)}}
-    .app-btn-dl:hover{{background:rgba(59,130,246,0.2)}}
+    .app-btn-dl:hover{{background:rgba(118,237,199,0.2)}}
     .app-btn-connect{{background:var(--green-dim);color:var(--green);border:1px solid rgba(74,222,128,0.2)}}
     .app-btn-connect:hover{{background:rgba(74,222,128,0.2)}}
         .app-icon{{width:36px;height:36px;border-radius:8px;margin-bottom:8px;
@@ -3261,7 +3207,7 @@ async def generate_landing_page(link: dict, uid: str, addresses: list[str]) -> s
         .app-action{{font-size:10.5px;color:var(--text3)}}
 
         /* Config list */
-        .configs-card{{background:rgba(15,30,55,0.45);border:1px solid rgba(96,165,250,0.2);border-radius:20px;
+        .configs-card{{background:rgba(17,17,22,0.45);border:1px solid rgba(185,160,230,0.2);border-radius:20px;
             padding:18px;margin-bottom:14px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
             box-shadow:0 8px 32px rgba(0,0,0,0.3),inset 0 1px 0 rgba(255,255,255,0.05)}}
         .configs-header{{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}}
@@ -3269,7 +3215,7 @@ async def generate_landing_page(link: dict, uid: str, addresses: list[str]) -> s
         .configs-count{{font-size:10px;color:var(--text3);background:var(--gold-dim);
             border:1px solid var(--border);border-radius:6px;padding:2px 8px}}
         .config-item{{display:flex;align-items:center;justify-content:space-between;
-            background:rgba(59,130,246,0.04);border:1px solid rgba(59,130,246,0.08);
+            background:rgba(118,237,199,0.04);border:1px solid rgba(118,237,199,0.08);
             border-radius:10px;padding:11px 12px;margin-bottom:8px;gap:8px}}
         .config-icon{{width:32px;height:32px;border-radius:8px;background:var(--gold-dim);
             display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px}}
@@ -3279,10 +3225,10 @@ async def generate_landing_page(link: dict, uid: str, addresses: list[str]) -> s
         .config-type{{font-size:10px;color:var(--text3);margin-top:1px}}
         .ping-badge{{margin-left:8px;font-weight:700}}
         .config-actions{{display:flex;gap:5px;flex-shrink:0}}
-        .btn-copy{{padding:5px 10px;border-radius:7px;border:1px solid rgba(59,130,246,0.2);
+        .btn-copy{{padding:5px 10px;border-radius:7px;border:1px solid rgba(118,237,199,0.2);
             background:var(--gold-dim);color:var(--gold);font-size:10.5px;font-weight:700;
             cursor:pointer;transition:all .2s;font-family:inherit}}
-        .btn-copy:hover{{background:rgba(59,130,246,0.2)}}
+        .btn-copy:hover{{background:rgba(118,237,199,0.2)}}
         .btn-qr{{padding:5px 10px;border-radius:7px;border:1px solid rgba(167,139,250,0.2);
             background:rgba(167,139,250,0.08);color:#a78bfa;font-size:10.5px;font-weight:700;
             cursor:pointer;transition:all .2s;font-family:inherit}}
@@ -3322,6 +3268,22 @@ async def generate_landing_page(link: dict, uid: str, addresses: list[str]) -> s
         .footer-link{{display:flex;align-items:center;gap:5px;color:var(--text3);
             font-size:11px;font-weight:600;text-decoration:none;transition:color .2s}}
         .footer-link:hover{{color:var(--gold)}}
+
+        .ring-card,.qr-card,.configs-card{{border-color:transparent;
+  background:
+    radial-gradient(ellipse 78% 72% at 0% 0%,rgba(var(--mint),.095),transparent 85%) padding-box,
+    radial-gradient(ellipse 82% 76% at 100% 100%,rgba(var(--violet),.16),transparent 85%) padding-box,
+    linear-gradient(150deg,#131316,#0e0e12 62%) padding-box,
+    linear-gradient(145deg,#316457,#29292f 29%,#24242b 67%,#533977) border-box;
+  box-shadow:0 22px 68px #0008,inset 0 1px 0 #ffffff05;
+
+        }}
+        .usage-inner-box:first-child .usage-inner-title{{color:#80ebcb}}
+        .usage-inner-box:last-child .usage-inner-title{{color:#d3b4ff}}
+        .copy-sub-btn{{background:#f4f4f6;color:#101014;box-shadow:none}}
+        .copy-sub-btn:hover{{background:white;box-shadow:0 3px 14px #ab8fff1f}}
+        .mo-box{{background:#15141c}}
+        .mo-box button[onclick="downloadQR()"]{{background:#c9a8ff!important}}
     </style>
 </head>
 <body>
