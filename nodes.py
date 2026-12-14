@@ -26,139 +26,64 @@ from main import (
 
 
 # ═══════════════════════════════════════════════════════════════════════
-# ۵ اسلات پیش‌فرض با پرچم (طبق خواسته‌ی کاربر)
-# ═══════════════════════════════════════════════════════════════════════
-
+# Slot order is defined once in main.COUNTRIES.
+import re
 DEFAULT_SLOTS = [
-    {"slot": 1, "flag": "🇺🇸", "country_code": "us", "label": "America"},
-    {"slot": 2, "flag": "🇸🇬", "country_code": "sg", "label": "Singapore"},
-    {"slot": 3, "flag": "🇳🇱", "country_code": "nl", "label": "Netherlands"},
-    {"slot": 4, "flag": "🇫🇮", "country_code": "fi", "label": "Finland"},
-    {"slot": 5, "flag": "🇩🇪", "country_code": "de", "label": "Germany"},
-    {"slot": 6, "flag": "🇵🇱", "country_code": "pl", "label": "Poland"},
-    {"slot": 7, "flag": "🇨🇦", "country_code": "ca", "label": "Canada"},
-    {"slot": 8, "flag": "🇯🇵", "country_code": "jp", "label": "Japan"},
-    {"slot": 9, "flag": "🇫🇷", "country_code": "fr", "label": "France"},
-    {"slot": 10, "flag": "🇦🇺", "country_code": "au", "label": "Australia"},
-    {"slot": 11, "flag": "🇪🇸", "country_code": "es", "label": "Spain"},
-    {"slot": 12, "flag": "🇸🇪", "country_code": "se", "label": "Sweden"},
-    {"slot": 13, "flag": "🇨🇭", "country_code": "ch", "label": "Switzerland"},
-    {"slot": 14, "flag": "🇬🇧", "country_code": "gb", "label": "United Kingdom"},
-    {"slot": 15, "flag": "🇦🇪", "country_code": "ae", "label": "UAE"},
-    {"slot": 16, "flag": "🇰🇷", "country_code": "kr", "label": "South Korea"},
-    {"slot": 17, "flag": "🇧🇷", "country_code": "br", "label": "Brazil"},
-    {"slot": 18, "flag": "🇹🇷", "country_code": "tr", "label": "Turkey"},
-    {"slot": 19, "flag": "🇮🇱", "country_code": "il", "label": "Israel"},
+    {"slot": i, "country_code": code, "flag": country["flag"],
+     "label": "America" if code == "us" else country["name"]}
+    for i, (code, country) in enumerate(COUNTRIES.items(), start=1)
 ]
 
-def migrate_nodes_table_for_17_slots():
-    """
-    جدول nodes رو از CHECK(1-5) یا CHECK(1-7) به CHECK(1-10) مهاجرت می‌ده.
-    
-    چون SQLite اجازه‌ی تغییر CHECK رو نمی‌ده، جدول رو از نو می‌سازیم.
-    """
-    conn = get_db()
-    try:
-        # چک کن جدول فعلی، CHECK قدیمی داره یا نه
-        cur = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='nodes'")
-        row = cur.fetchone()
-        if not row:
-            return  # جدول وجود نداره، بعداً ساخته می‌شه
-        
-        current_sql = row["sql"] or ""
-        if "BETWEEN 1 AND 19" in current_sql:
-            return  # از قبل درسته
-        
-        logger.warning("[NODE] Migrating nodes table to CHECK(1-17)...")
-        
-        # ۱. جدول قدیمی رو rename کن
-        conn.execute("ALTER TABLE nodes RENAME TO nodes_old")
-        
-        # ۲. جدول جدید بساز
-        conn.execute("""
-            CREATE TABLE nodes (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                slot INTEGER UNIQUE CHECK(slot BETWEEN 1 AND 19),
-                name TEXT NOT NULL,
-                country_code TEXT NOT NULL,
-                flag TEXT NOT NULL,
-                address TEXT NOT NULL,
-                api_token TEXT NOT NULL,
-                status TEXT DEFAULT 'unknown',
-                enabled INTEGER DEFAULT 1,
-                last_check REAL,
-                last_stats_json TEXT,
-                created_at TEXT NOT NULL
-            )
-        """)
-        
-        # ۳. داده‌های قدیمی رو کپی کن
-        conn.execute("""
-            INSERT INTO nodes (id, slot, name, country_code, flag, address, api_token, status, enabled, last_check, last_stats_json, created_at)
-            SELECT id, slot, name, country_code, flag, address, api_token, status, enabled, last_check, last_stats_json, created_at
-            FROM nodes_old
-        """)
-        
-        # ۴. جدول قدیمی رو پاک کن
-        conn.execute("DROP TABLE nodes_old")
-        
-        conn.commit()
-        logger.info("[NODE] Successfully migrated nodes table to CHECK(1-17)")
-    except Exception as e:
-        logger.error(f"[NODE] Migration failed: {e}")
-        conn.rollback()
-    finally:
-        conn.close()
+
+def _expand_node_slots(conn):
+    """Widen the existing SQLite constraint inside the caller's transaction."""
+    sql = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='nodes'").fetchone()[0]
+    pattern = r"(?i)(\bslot\s+BETWEEN\s+1\s+AND\s+)([0-9]+)\b"
+    match = re.search(pattern, sql)
+    if not match or int(match.group(2)) >= MAX_NODES:
+        return
+    # Preserve columns, unique constraints, custom indexes and triggers.
+    expanded = sql[:match.start(2)] + str(MAX_NODES) + sql[match.end(2):]
+    definition = expanded[expanded.index("("):]
+    objects = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE tbl_name='nodes' "
+        "AND type IN ('index','trigger') AND sql IS NOT NULL"
+    ).fetchall()
+    conn.execute("CREATE TABLE nodes_expanding " + definition)
+    conn.execute("INSERT INTO nodes_expanding SELECT * FROM nodes")
+    conn.execute("DROP TABLE nodes")
+    conn.execute("ALTER TABLE nodes_expanding RENAME TO nodes")
+    for obj in objects:
+        conn.execute(obj[0])
 
 
 def init_default_slots():
-    """
-    اسلات‌های پیش‌فرض رو توی جدول nodes می‌سازه.
-    
-    - اگه جدول خالیه، همه ۷ اسلات رو می‌سازه
-    - اگه جدول پره، فقط اسلات‌های جدید (که نیستن) رو اضافه می‌کنه
-    """
+    """Expand capacity and add missing slots atomically, preserving existing rows."""
     conn = get_db()
-    migrate_nodes_table_for_17_slots()
     try:
-        # چک کن کدوم اسلات‌ها هستن
-        cur = conn.execute("SELECT slot FROM nodes")
-        existing_slots = {row["slot"] for row in cur.fetchall()}
-        
+        conn.execute("PRAGMA foreign_keys=OFF")
+        conn.execute("BEGIN IMMEDIATE")
+        _expand_node_slots(conn)
+        existing = {row[0] for row in conn.execute("SELECT slot FROM nodes")}
         now = datetime.now(timezone.utc).isoformat()
-        added = 0
-        for s in DEFAULT_SLOTS:
-            if s["slot"] in existing_slots:
-                continue  # از قبل هست
-            conn.execute("""
-                INSERT INTO nodes (slot, name, country_code, flag, address, api_token, status, enabled, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
-                s["slot"],
-                s["label"],
-                s["country_code"],
-                s["flag"],
-                "",
-                "",
-                "empty",
-                1,
-                now,
-            ))
-            added += 1
+        for item in DEFAULT_SLOTS:
+            if item["slot"] in existing:
+                continue
+            conn.execute(
+                "INSERT INTO nodes (slot,name,country_code,flag,address,api_token,status,enabled,created_at) "
+                "VALUES (?,?,?,?, '', '', 'empty', 1, ?)",
+                (item["slot"], item["label"], item["country_code"], item["flag"], now),
+            )
+        if conn.execute("PRAGMA foreign_key_check(nodes)").fetchone():
+            raise RuntimeError("Invalid node references")
         conn.commit()
-        
-        if added > 0:
-            logger.info(f"[NODE] Initialized {added} new node slot(s)")
-        else:
-            logger.info(f"[NODE] All {len(existing_slots)} node slots already exist")
-    except Exception as e:
-        logger.error(f"[NODE] Error initializing default slots: {e}")
+    except Exception:
+        conn.rollback()
+        logger.exception("Could not initialize node slots")
+        raise
     finally:
         conn.close()
 
-# ═══════════════════════════════════════════════════════════════════════
-# توابع اصلی مدیریت نودها
-# ═══════════════════════════════════════════════════════════════════════
 
 def get_all_nodes() -> list[dict]:
     """لیست همه‌ی اسلات‌ها (چه خالی چه پر) رو برمی‌گردونه."""
@@ -213,7 +138,7 @@ def update_node(slot: int, name: str, address: str, api_token: str) -> bool:
         
         conn.execute("""
             UPDATE nodes
-            SET name = ?, address = ?, api_token = ?, status = 'unknown'
+            SET name = ?, address = ?, api_token = ?, status = 'unknown', last_check = NULL, last_stats_json = NULL
             WHERE slot = ?
         """, (name, address, api_token, slot))
         conn.commit()
@@ -237,13 +162,13 @@ def clear_node(slot: int) -> bool:
         if default:
             conn.execute("""
                 UPDATE nodes
-                SET name = ?, address = '', api_token = '', status = 'empty'
+                SET name = ?, address = '', api_token = '', status = 'empty', last_check = NULL, last_stats_json = NULL
                 WHERE slot = ?
             """, (default["label"], slot))
         else:
             conn.execute("""
                 UPDATE nodes
-                SET address = '', api_token = '', status = 'empty'
+                SET address = '', api_token = '', status = 'empty', last_check = NULL, last_stats_json = NULL
                 WHERE slot = ?
             """, (slot,))
         
@@ -305,6 +230,7 @@ async def test_node_connection(slot: int) -> dict:
     
     try:
         async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
+            started = time.monotonic()
             r = await client.get(
                 f"{address}/api/node/handshake",
                 headers={"X-Node-Token": token},
@@ -312,7 +238,8 @@ async def test_node_connection(slot: int) -> dict:
             if r.status_code == 200:
                 data = r.json()
                 stats = data.get("stats", {})
-                update_node_status(slot, "online", json.dumps(stats))
+                elapsed_ms = round((time.monotonic() - started) * 1000)
+                update_node_status(slot, "online", json.dumps({**(stats or {}), "response_ms": elapsed_ms}))
                 logger.info(f"[NODE] Slot {slot} ({node['name']}) is ONLINE")
                 return {
                     "ok": True,
