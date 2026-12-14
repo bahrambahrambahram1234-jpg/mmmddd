@@ -5311,6 +5311,146 @@ body.light-mode #page-inbounds{--ki-copy:#007754;--ki-sub:#7235bd;--ki-qr:#0066a
 #ki-sync-status:empty{display:none}#ki-sync-status.warn{color:var(--ki-edit)}
 @media(max-width:510px){.ki-top-actions{width:100%}.ki-top-actions .btn{flex:1;padding:10px 6px;font-size:13px}}
 </style>
+<style>
+#mo-add .ka-shell{background:#16161f;border:1px solid #373648;border-radius:24px;overflow:hidden;width:94vw;max-width:904px;box-shadow:0 20px 70px #0007}
+#mo-add button,#mo-add input,#mo-add select,#mo-add textarea{color:inherit;font:inherit;min-width:0;padding:8px 12px;border-radius:10px;border:1px solid #373743;background:#101017}
+#mo-add button,#mo-add select,#mo-add label[for]{cursor:pointer}
+#mo-add button:hover,#mo-add :focus-visible{outline:1px solid #c7a5ff}
+#mo-add header,#mo-add footer,#mo-add .row{display:flex;align-items:center;justify-content:space-between}
+#mo-add header,#mo-add footer{padding:16px 26px}
+#mo-add header{border-bottom:1px solid #30303e}
+#mo-add footer{border-top:1px solid #30303e}
+#mo-add header b{font-size:19px}
+#mo-add small{color:#b2adc5;font-size:12px}
+#mo-add header small{margin-right:14px}
+#mo-add #close{border:none;background:#242431;font:20px Arial}
+#mo-add main{display:grid;grid-template-columns:1fr 305px;gap:28px;padding:24px 26px}
+#mo-add section{min-width:0}
+#mo-add nav{display:grid;grid-template-columns:1fr 1fr;padding:4px;background:#0e0e16;border-radius:13px;margin-bottom:17px}
+#mo-add nav button{border:none;background:transparent;color:#aca8bf}
+#mo-add nav button[aria-pressed=true]{background:#2e2842;color:#e2d3ff;font-weight:bold}
+#mo-add .wide{width:100%;margin:6px 0}
+#mo-add #flags{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:4px 0 14px}
+#mo-add #flags button{display:grid;place-items:center;height:35px;padding:3px;background:#20202b;border:1px solid transparent}
+#mo-add .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:7px 0 13px}
+#mo-add .grid button{text-align:right;position:relative;padding:9px 12px;background:#1c1c28}
+#mo-add .grid button:after{content:'';position:absolute;top:14px;left:10px;width:10px;height:10px;border-radius:50%;border:1px solid #696779}
+#mo-add .grid button[aria-pressed=true]:after{background:#cfacff;box-shadow:inset 0 0 0 2px #302544;border-color:#cfacff}
+#mo-add .grid small{display:block}
+#mo-add .grid button[aria-pressed=true],#mo-add #flags button[aria-pressed=true],#mo-add .checks input:checked+label{background:#2c2342;border-color:#ad85ff;color:#e3d1ff}
+#mo-add .box{display:flex;align-items:center;margin-top:6px;background:#101017;border:1px solid #373743;border-radius:10px;padding:0 9px}
+#mo-add .box input,#mo-add .box select{width:100%;border:0;padding:8px 0;background:transparent}
+#mo-add .box select{height:42px;width:62px;flex-shrink:0}
+#mo-add .box input{font:16px Arial;padding:0;height:42px;-moz-appearance:textfield}
+#mo-add .box input::-webkit-inner-spin-button{-webkit-appearance:none}
+#mo-add .checks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:7px}
+#mo-add .checks input{position:absolute;padding:0;opacity:0;width:1px;height:1px}
+#mo-add .checks label{display:flex;align-items:center;justify-content:space-between;border:1px solid #3c3948;border-radius:10px;padding:12px 14px;font:bold 14px Arial;direction:ltr}
+#mo-add .checks label:after{content:'+';color:#aaa5bd}
+#mo-add .checks input:checked+label:after{content:'✓';color:#d4b4ff}
+#mo-add .checks input:focus-visible+label{outline:2px solid white}
+#mo-add aside{border-radius:20px;align-self:center;overflow:hidden;background:linear-gradient(155deg,#503c72,#2a2837 53%,#47365e);padding:1px;box-shadow:0 12px 30px #07060e55}
+#mo-add .inner{border-radius:19px;overflow:hidden;background:#101017}
+#mo-add .art{position:relative;text-align:center;background:radial-gradient(ellipse at 50% 45%,#3a245e 0%,#1c152e 41%,#101017 75%)}
+#mo-add .art>svg{display:block;width:100%}
+#mo-add .brand,#mo-add .live{position:absolute;top:17px}
+#mo-add .brand{left:17px;font:bold 11px Arial;letter-spacing:2.6px;color:#ebddff}
+#mo-add .live{right:17px;top:12px;font-size:11px;color:#c4bed2}
+#mo-add .live:before{content:'';display:inline-block;background:#76efc9;box-shadow:0 0 9px #54ffc399;border-radius:50%;width:6px;height:6px;margin-left:6px}
+#mo-add .name{margin:-4px 15px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:20px;font-weight:bold}
+#mo-add #modes{font:600 11px/20px Arial;letter-spacing:1px;color:#cbaaff;display:inline-block;border:1px solid #493561;border-radius:7px;background:#241b36;padding:1px 10px}
+#mo-add .stats{padding:16px 18px 11px}
+#mo-add .stats .row{height:54px;border-top:1px solid #292732}
+#mo-add .stats small{display:flex;align-items:center;color:#c9c5d6}
+#mo-add .stats svg{width:29px;height:29px;background:#231d31;padding:6px;color:#c29bfd;border-radius:9px;margin-left:9px}
+#mo-add .primary{background:#c6a4ff;color:#1b102c;font-weight:bold;padding:10px 22px;border:none}
+#mo-add #cancel{margin-left:9px;background:transparent}
+#mo-add #advanced select{display:block;width:100%;margin-top:6px;background:#101017}
+#mo-add #port{width:100px;margin-right:15px}
+#mo-add #external{accent-color:#be98ff}
+#mo-add option{background:#181722}
+#mo-add [hidden]{display:none!important}
+
+@media(max-width:800px){#mo-add main{grid-template-columns:1fr;gap:14px;padding:15px}
+#mo-add .ka-shell{max-width:560px;margin:10px auto}
+#mo-add aside .inner{display:grid;grid-template-columns:40% 60%;direction:ltr;align-items:center}
+#mo-add .art{padding:3px 0 8px;min-width:0}
+#mo-add .brand,#mo-add .live{display:none}
+#mo-add .name{margin:-3px 5px 2px;font-size:13px}
+#mo-add .stats{direction:rtl;padding:0 10px}
+#mo-add .stats .row{height:42px;font-size:12px}
+#mo-add .stats .row:first-child{border:0}
+#mo-add .stats small{font-size:11px}
+#mo-add .stats svg{width:23px;height:23px;padding:4px;margin-left:5px}
+#mo-add #modes{font:10px/15px Arial;letter-spacing:0;padding:0 4px}
+#mo-add footer,#mo-add header{padding:12px 15px}
+#mo-add footer{position:sticky;bottom:0;background:#16161f}
+#mo-add footer small{display:none}
+#mo-add footer>div{display:flex;width:100%}
+#mo-add .primary{flex:1}
+#mo-add .grid{gap:6px}
+#mo-add .grid button{padding:7px;font-size:12px}
+#mo-add .grid button:after{display:none}
+#mo-add .grid small{font-size:11px}
+#mo-add .grid label{font-size:12px}
+#mo-add .box{padding:0 4px}
+#mo-add .box select{width:46px}
+#mo-add .box input{font-size:14px}
+#mo-add #flags{gap:4px}
+#mo-add #advanced .grid{grid-template-columns:1fr 1fr}
+#mo-add #advanced label:first-child{grid-column:span 2}
+}
+
+
+#mo-add{top:0;right:0;bottom:0;left:0}
+#mo-add .ka-extra label{margin-inline-start:6px}
+#mo-add .ka-input button{flex:none}
+#mo-add .ka-shell main{scrollbar-color:#533979 transparent}
+#mo-add .ka-shell{color:#faf8ff;font:14px/1.65 Inter,Vazirmatn,Tahoma,'Noto Sans Arabic',sans-serif;max-height:96vh;max-height:96dvh;display:flex;flex-direction:column;min-height:0;color-scheme:dark}
+#mo-add main{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:0}
+#mo-add header,#mo-add footer{flex:none}
+#mo-add .ka-input{display:flex;align-items:center;gap:6px;background:#101017;border:1px solid #373743;border-radius:10px;padding:0 10px;margin:6px 0}
+#mo-add .ka-input input{border:0;flex:1;padding-inline:2px;outline:none}
+#mo-add .ka-input:focus-within,#mo-add .box:focus-within{border-color:#bf9cff}
+#mo-add #ka-prefix{background:none;border:none;padding:0;display:flex}
+.ka-flag{display:inline-block;width:25px;height:auto;vertical-align:middle;border-radius:3px;flex:none;overflow:hidden}
+#mo-add #flags .ka-flag{width:27px}
+#mo-add .name .ka-flag,.ki-name .ka-flag{margin-inline-end:6px;vertical-align:middle}
+#mo-add aside{min-width:0}
+#mo-add .stats{direction:inherit}
+#mo-add .stats svg{margin:0;margin-inline-end:9px}
+#mo-add .ka-variant{padding:10px 0;border-bottom:1px solid #363343;margin-bottom:10px}
+#mo-add .ka-variant .fr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#mo-add .ka-variant .fg{min-width:0;margin:4px 0}
+#mo-add .ka-variant select{width:100%;direction:ltr}
+#mo-add .ka-variant .fl{font-size:12px;color:#c9c6dc}
+#mo-add #n_external_config{font:13px monospace;resize:vertical;width:100%;direction:ltr}
+#mo-add input[type=checkbox]{accent-color:#be98ff}
+#mo-add .ka-extra{display:flex;align-items:center;gap:9px;margin:14px 0}
+#mo-add #cancel{margin:0;margin-inline-end:9px}
+#mo-add #port{margin:0;margin-inline-start:10px;color:#c8c4d8}
+#mo-add .primary:disabled{opacity:.6;cursor:wait}
+#mo-add .ka-hint{display:none}
+#mo-add .ka-plan{text-align:start}
+body[dir=ltr] #mo-add .ka-plan:after{right:10px;left:auto}
+body[dir=ltr] #mo-add .stats{direction:ltr}
+#mo-add .ip-picks button{padding:4px}
+@media(max-width:800px){
+ #mo-add .stats{direction:rtl}
+ #mo-add .ka-hint{display:block;margin:-6px 0 8px}
+ #mo-add .ka-variant .fr{grid-template-columns:1fr}
+ #mo-add .box input{font-size:16px}
+ #mo-add #flags button{height:39px}
+ #mo-add .ka-shell{margin:0}
+}
+@media(max-width:420px){
+ #mo-add main{padding:11px}
+ #mo-add .box select{width:42px}
+ #mo-add .stats svg{margin-inline-end:4px}
+ #mo-add nav button{padding-inline:3px}
+ #mo-add #flags .ka-flag{width:23px}
+}
+</style>
 </head>
 <body>
 <div class="bg-fixed"></div>
@@ -5762,43 +5902,22 @@ body.light-mode #page-inbounds{--ki-copy:#007754;--ki-sub:#7235bd;--ki-qr:#0066a
 
 <!-- Modals -->
 <div class="mo" id="mo-add" onclick="if(event.target===this)this.classList.remove('show')">
-  <div class="mo-box">
-    <button class="mo-close" onclick="document.getElementById('mo-add').classList.remove('show')">✕</button>
-    <div class="mo-title" data-en="ADD INBOUND" data-fa="افزودن اینباند">ADD INBOUND</div>
-    <div class="fg"><label class="fl" data-en="Remark" data-fa="توضیح">Remark</label><input class="fi" id="nl" data-ph-en="e.g. User 1" data-ph-fa="مثلاً کاربر ۱" placeholder="e.g. User 1"></div>
-    <div class="fg" style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-top:4px">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-        <input type="checkbox" id="n_external_enabled" style="width:16px;height:16px;accent-color:var(--gold)" onchange="toggleExternalBox('n')">
-        <label for="n_external_enabled" style="font-weight:700;cursor:pointer" data-en="Add External Config" data-fa="کانفیگ خارجی اضافه کن">کانفیگ خارجی اضافه کن</label>
-      </div>
-      <div id="n_external_box" style="display:none">
-        <label class="fl" data-en="External Config (vless:// or trojan://)" data-fa="کانفیگ خارجی (vless:// یا trojan://)">کانفیگ خارجی</label>
-        <textarea class="fi" id="n_external_config" rows="8" placeholder="vless://... (هر خط یکی)" style="resize:vertical;font-family:monospace;font-size:11px;width:100%;min-height:160px"></textarea>
-      </div>
-    </div>
-    <div style="display:flex;gap:6px;margin-top:-4px;margin-bottom:10px">
-      <button type="button" onclick="addFlag('🇳🇱')" title="Netherlands" style="padding:4px 8px;background:var(--surface3);border:1px solid var(--border);border-radius:8px;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center" onmouseover="this.style.background='var(--gold-dim)'" onmouseout="this.style.background='var(--surface3)'"><img src="https://flagcdn.com/w40/nl.png" alt="NL" style="width:28px;height:auto;border-radius:3px;display:block"></button>
-      <button type="button" onclick="addFlag('🇺🇸')" title="USA" style="padding:4px 8px;background:var(--surface3);border:1px solid var(--border);border-radius:8px;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center" onmouseover="this.style.background='var(--gold-dim)'" onmouseout="this.style.background='var(--surface3)'"><img src="https://flagcdn.com/w40/us.png" alt="US" style="width:28px;height:auto;border-radius:3px;display:block"></button>
-      <button type="button" onclick="addFlag('🇸🇬')" title="Singapore" style="padding:4px 8px;background:var(--surface3);border:1px solid var(--border);border-radius:8px;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center" onmouseover="this.style.background='var(--gold-dim)'" onmouseout="this.style.background='var(--surface3)'"><img src="https://flagcdn.com/w40/sg.png" alt="SG" style="width:28px;height:auto;border-radius:3px;display:block"></button>
-       <button type="button" onclick="addFlag('🇩🇪')" title="Germany" style="padding:4px 8px;background:var(--surface3);border:1px solid var(--border);border-radius:8px;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center" onmouseover="this.style.background='var(--gold-dim)'" onmouseout="this.style.background='var(--surface3)'"><img src="https://flagcdn.com/w40/de.png" alt="DE" style="width:28px;height:auto;border-radius:3px;display:block"></button>
-      <button type="button" onclick="addFlag('🇮🇳')" title="India" style="padding:4px 8px;background:var(--surface3);border:1px solid var(--border);border-radius:8px;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center" onmouseover="this.style.background='var(--gold-dim)'" onmouseout="this.style.background='var(--surface3)'"><img src="https://flagcdn.com/w40/in.png" alt="IN" style="width:28px;height:auto;border-radius:3px;display:block"></button>
-      <button type="button" onclick="addFlag('🇨🇦')" title="Canada" style="padding:4px 8px;background:var(--surface3);border:1px solid var(--border);border-radius:8px;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center" onmouseover="this.style.background='var(--gold-dim)'" onmouseout="this.style.background='var(--surface3)'"><img src="https://flagcdn.com/w40/ca.png" alt="CA" style="width:28px;height:auto;border-radius:3px;display:block"></button>
-    </div>
-    <div class="fr">
-      <div class="fg"><label class="fl" data-en="Traffic Limit" data-fa="محدودیت ترافیک">Traffic Limit</label><input class="fi" id="nv" type="number" min="0" step=".1" placeholder="0 = ∞"></div>
-      <div class="fg" style="max-width:100px"><label class="fl" data-en="Unit" data-fa="واحد">Unit</label><select class="fs" id="nu"><option>GB</option></select></div>
-    </div>
-    <div class="fg ip-field"><label for="nc" class="fl" data-fa="سقف آی‌پی هم‌زمان" data-en="Concurrent IP limit">Concurrent IP limit</label>
-      <div class="ip-picks" dir="ltr"><button type="button" data-cap="1" aria-pressed="false">1</button><button type="button" data-cap="2" aria-pressed="false">2</button><button type="button" data-cap="3" aria-pressed="false">3</button><button type="button" data-cap="4" aria-pressed="false">4</button><button type="button" data-cap="5" aria-pressed="false">5</button><button type="button" data-cap="0" aria-pressed="false">∞</button></div>
-      <input class="fi" id="nc" type="number" inputmode="numeric" min="0" max="2147483647" step="1" placeholder="0 = ∞" dir="ltr">
-      <small data-fa="عدد دلخواه وارد کن. صفر یا خالی یعنی نامحدود. هر آی‌پی در همهٔ نودها یک‌بار شمرده می‌شود." data-en="Enter a custom number. Blank or 0 = unlimited. Each IP counts once across all nodes.">Enter a custom number. Blank or 0 = unlimited. Each IP counts once across all nodes.</small></div>
-    <div class="fg"><label class="fl" data-en="Days Valid" data-fa="روزهای اعتبار">Days Valid</label><input class="fi" id="nd" type="number" min="0" placeholder="0 = No expiry"></div>
-    <div class="fg" style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-top:4px">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-        <input type="checkbox" id="n_vless_enabled" checked style="width:16px;height:16px;accent-color:var(--gold)" onchange="toggleVariantBox('n','vless')">
-        <label for="n_vless_enabled" style="font-weight:700;cursor:pointer">VLESS</label>
-      </div>
-      <div id="n_vless_box">
+<div class="ka-shell" role="dialog" aria-modal="true" aria-labelledby="ka-title"><header><div><b id="ka-title"><span data-fa="ایجاد کلاینت" data-en="Create client">ایجاد کلاینت</span></b></div><button type="button" id="close" aria-label="بستن">×</button></header>
+<main class="ip-field"><section><nav><button type="button" id="basic" aria-pressed="true"><span data-fa="مشخصات و پلن" data-en="Details & plan">مشخصات و پلن</span></button><button type="button" id="tech" aria-pressed="false"><span data-fa="تنظیمات پیشرفته" data-en="Advanced">تنظیمات پیشرفته</span></button></nav>
+<div id="general"><div class="row"><label for="nl"><span data-fa="نام کلاینت" data-en="Client name">نام کلاینت</span></label><small><span data-fa="پرچم به نام اضافه می‌شود" data-en="Flag prefixes the name">پرچم به نام اضافه می‌شود</span></small></div><div class="ka-input"><button id="ka-prefix" type="button" hidden>×</button><input id="nl" data-ph-en="e.g. User 1" data-ph-fa="مثلاً کاربر ۱" dir="auto"></div><div id="flags">
+<button type="button" data-flag="🇳🇱" title="Netherlands" data-title-fa="هلند" data-title-en="Netherlands" aria-pressed="false"><svg class="ka-flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" y="0" fill="#ae1c28"/><rect width="30" height="6.67" y="6.67" fill="white"/><rect width="30" height="6.67" y="13.33" fill="#21468b"/></svg></button>
+<button type="button" data-flag="🇺🇸" title="USA" data-title-fa="آمریکا" data-title-en="USA" aria-pressed="false"><svg class="ka-flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" y="0" fill="white"/><rect width="30" height="1.54" y="0.0" fill="#b22234"/><rect width="30" height="1.54" y="3.077" fill="#b22234"/><rect width="30" height="1.54" y="6.154" fill="#b22234"/><rect width="30" height="1.54" y="9.231" fill="#b22234"/><rect width="30" height="1.54" y="12.308" fill="#b22234"/><rect width="30" height="1.54" y="15.385" fill="#b22234"/><rect width="30" height="1.54" y="18.462" fill="#b22234"/><rect width="13" height="10.77" fill="#3c3b6e"/><g fill="white"><circle cx="1.10" cy="1.05" r=".42"/><circle cx="3.26" cy="1.05" r=".42"/><circle cx="5.42" cy="1.05" r=".42"/><circle cx="7.58" cy="1.05" r=".42"/><circle cx="9.74" cy="1.05" r=".42"/><circle cx="11.90" cy="1.05" r=".42"/><circle cx="2.18" cy="2.13" r=".42"/><circle cx="4.34" cy="2.13" r=".42"/><circle cx="6.50" cy="2.13" r=".42"/><circle cx="8.66" cy="2.13" r=".42"/><circle cx="10.82" cy="2.13" r=".42"/><circle cx="1.10" cy="3.21" r=".42"/><circle cx="3.26" cy="3.21" r=".42"/><circle cx="5.42" cy="3.21" r=".42"/><circle cx="7.58" cy="3.21" r=".42"/><circle cx="9.74" cy="3.21" r=".42"/><circle cx="11.90" cy="3.21" r=".42"/><circle cx="2.18" cy="4.29" r=".42"/><circle cx="4.34" cy="4.29" r=".42"/><circle cx="6.50" cy="4.29" r=".42"/><circle cx="8.66" cy="4.29" r=".42"/><circle cx="10.82" cy="4.29" r=".42"/><circle cx="1.10" cy="5.37" r=".42"/><circle cx="3.26" cy="5.37" r=".42"/><circle cx="5.42" cy="5.37" r=".42"/><circle cx="7.58" cy="5.37" r=".42"/><circle cx="9.74" cy="5.37" r=".42"/><circle cx="11.90" cy="5.37" r=".42"/><circle cx="2.18" cy="6.45" r=".42"/><circle cx="4.34" cy="6.45" r=".42"/><circle cx="6.50" cy="6.45" r=".42"/><circle cx="8.66" cy="6.45" r=".42"/><circle cx="10.82" cy="6.45" r=".42"/><circle cx="1.10" cy="7.53" r=".42"/><circle cx="3.26" cy="7.53" r=".42"/><circle cx="5.42" cy="7.53" r=".42"/><circle cx="7.58" cy="7.53" r=".42"/><circle cx="9.74" cy="7.53" r=".42"/><circle cx="11.90" cy="7.53" r=".42"/><circle cx="2.18" cy="8.61" r=".42"/><circle cx="4.34" cy="8.61" r=".42"/><circle cx="6.50" cy="8.61" r=".42"/><circle cx="8.66" cy="8.61" r=".42"/><circle cx="10.82" cy="8.61" r=".42"/><circle cx="1.10" cy="9.69" r=".42"/><circle cx="3.26" cy="9.69" r=".42"/><circle cx="5.42" cy="9.69" r=".42"/><circle cx="7.58" cy="9.69" r=".42"/><circle cx="9.74" cy="9.69" r=".42"/><circle cx="11.90" cy="9.69" r=".42"/></g></svg></button>
+<button type="button" data-flag="🇸🇬" title="Singapore" data-title-fa="سنگاپور" data-title-en="Singapore" aria-pressed="false"><svg class="ka-flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" y="0" fill="white"/><rect width="30" height="10" y="0" fill="#ef3340"/><circle cx="5.6" cy="5" r="3.8" fill="white"/><circle cx="7.3" cy="5" r="3.8" fill="#ef3340"/><polygon fill="white" points="8.00,1.69 8.21,2.31 8.87,2.32 8.34,2.71 8.53,3.34 8.00,2.95 7.47,3.34 7.66,2.71 7.13,2.32 7.79,2.31"/><polygon fill="white" points="5.80,3.44 6.01,4.06 6.67,4.07 6.14,4.46 6.33,5.09 5.80,4.70 5.27,5.09 5.46,4.46 4.93,4.07 5.59,4.06"/><polygon fill="white" points="10.20,3.44 10.41,4.06 11.07,4.07 10.54,4.46 10.73,5.09 10.20,4.70 9.67,5.09 9.86,4.46 9.33,4.07 9.99,4.06"/><polygon fill="white" points="6.65,6.09 6.86,6.71 7.52,6.72 6.99,7.11 7.18,7.74 6.65,7.35 6.12,7.74 6.31,7.11 5.78,6.72 6.44,6.71"/><polygon fill="white" points="9.35,6.09 9.56,6.71 10.22,6.72 9.69,7.11 9.88,7.74 9.35,7.35 8.82,7.74 9.01,7.11 8.48,6.72 9.14,6.71"/></svg></button>
+<button type="button" data-flag="🇩🇪" title="Germany" data-title-fa="آلمان" data-title-en="Germany" aria-pressed="false"><svg class="ka-flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" y="0" fill="#000"/><rect width="30" height="6.67" y="6.67" fill="#d00"/><rect width="30" height="6.67" y="13.33" fill="#ffce00"/></svg></button>
+<button type="button" data-flag="🇮🇳" title="India" data-title-fa="هند" data-title-en="India" aria-pressed="false"><svg class="ka-flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" y="0" fill="white"/><rect width="30" height="6.67" y="0" fill="#ff9933"/><rect width="30" height="6.67" y="13.33" fill="#138808"/><g fill="none" stroke="#000080" stroke-width=".37"><circle cx="15" cy="10" r="2.75"/><path d="M15 7.25V12.75" transform="rotate(0 15 10)" stroke-width=".12"/><path d="M15 7.25V12.75" transform="rotate(15 15 10)" stroke-width=".12"/><path d="M15 7.25V12.75" transform="rotate(30 15 10)" stroke-width=".12"/><path d="M15 7.25V12.75" transform="rotate(45 15 10)" stroke-width=".12"/><path d="M15 7.25V12.75" transform="rotate(60 15 10)" stroke-width=".12"/><path d="M15 7.25V12.75" transform="rotate(75 15 10)" stroke-width=".12"/><path d="M15 7.25V12.75" transform="rotate(90 15 10)" stroke-width=".12"/><path d="M15 7.25V12.75" transform="rotate(105 15 10)" stroke-width=".12"/><path d="M15 7.25V12.75" transform="rotate(120 15 10)" stroke-width=".12"/><path d="M15 7.25V12.75" transform="rotate(135 15 10)" stroke-width=".12"/><path d="M15 7.25V12.75" transform="rotate(150 15 10)" stroke-width=".12"/><path d="M15 7.25V12.75" transform="rotate(165 15 10)" stroke-width=".12"/></g></svg></button>
+<button type="button" data-flag="🇨🇦" title="Canada" data-title-fa="کانادا" data-title-en="Canada" aria-pressed="false"><svg class="ka-flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" y="0" fill="white"/><path fill="#e11" d="M0 0h7v20H0zm23 0h7v20h-7zM15 2l1.5 3 1.6-.8-.9 5 2.2-2.3.4 1.4 2.2-.5-.9 2.6 1 .5-4 3.1.5 1.6-3.3-.6.1 3h-.8l.1-3-3.3.6.5-1.6-4-3.1 1-.5L8 7.8l2.2.5.4-1.4 2.2 2.3-.9-5 1.6.8Z"/></svg></button>
+</div>
+<div class="row"><b><span data-fa="انتخاب پلن" data-en="Plan">انتخاب پلن</span></b><small><span data-fa="مقادیر قابل ویرایش‌اند" data-en="Editable limits">مقادیر قابل ویرایش‌اند</span></small></div>
+<div class="grid"><button class="ka-plan" type="button" data-plan="10,7,1"><span data-fa="هفتگی" data-en="Weekly">هفتگی</span><small><span data-fa="۱۰ گیگ · ۷ روز" data-en="10 GB · 7 days">۱۰ گیگ · ۷ روز</span></small></button><button class="ka-plan" type="button" data-plan="50,30,2"><span data-fa="ماهانه" data-en="Monthly">ماهانه</span><small><span data-fa="۵۰ گیگ · ۳۰ روز" data-en="50 GB · 30 days">۵۰ گیگ · ۳۰ روز</span></small></button><button class="ka-plan" type="button" data-plan="0,0,0"><span data-fa="نامحدود" data-en="Unlimited">نامحدود</span><small><span data-fa="بدون سقف" data-en="No limits">بدون سقف</span></small></button></div>
+<div class="grid"><label><span data-fa="حجم ترافیک" data-en="Traffic">حجم ترافیک</span><span class="box"><input type="number" min="0" step="any" placeholder="∞" id="nv"><select id="nu" dir="ltr" aria-label="واحد"><option>GB</option><option>MB</option></select></span></label><label><span data-fa="مدت اعتبار" data-en="Validity">مدت اعتبار</span><span class="box"><input type="number" min="0" placeholder="∞" id="nd"><small><span data-fa="روز" data-en="Days">روز</span></small></span></label><label><span data-fa="آی‌پی هم‌زمان" data-en="IP limit">آی‌پی هم‌زمان</span><span class="box"><input type="number" min="0" step="1" max="2147483647" placeholder="∞" id="nc"><small>IP</small></span></label></div>
+<small class="ka-hint"><span data-fa="صفر یا خالی یعنی نامحدود" data-en="Zero or blank means unlimited">صفر یا خالی یعنی نامحدود</span></small><div class="row"><span data-fa="پروتکل‌ها" data-en="Protocols">پروتکل‌ها</span><small><span data-fa="انتخاب هم‌زمان ممکن است" data-en="Select one or both">انتخاب هم‌زمان ممکن است</span></small></div><div class="checks"><input type="checkbox" checked id="n_vless_enabled"><label for="n_vless_enabled">VLESS</label><input type="checkbox" id="n_trojan_enabled"><label for="n_trojan_enabled">Trojan</label></div></div>
+<div id="more" hidden>
+      <div class="ka-variant" id="n_vless_box"><b>VLESS</b>
         <div class="fr">
           <div class="fg">
             <label class="fl" data-en="Transport" data-fa="ترابرد">Transport</label>
@@ -5825,13 +5944,7 @@ body.light-mode #page-inbounds{--ki-copy:#007754;--ki-sub:#7235bd;--ki-qr:#0066a
           </select>
         </div>
       </div>
-    </div>
-    <div class="fg" style="border:1px solid var(--border);border-radius:10px;padding:10px 12px">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-        <input type="checkbox" id="n_trojan_enabled" style="width:16px;height:16px;accent-color:var(--gold)" onchange="toggleVariantBox('n','trojan')">
-        <label for="n_trojan_enabled" style="font-weight:700;cursor:pointer">Trojan</label>
-      </div>
-      <div id="n_trojan_box" style="display:none">
+      <div class="ka-variant" id="n_trojan_box" style="display:none"><b>Trojan</b>
         <div class="fr">
           <div class="fg">
             <label class="fl" data-en="Transport" data-fa="ترابرد">Transport</label>
@@ -5858,13 +5971,43 @@ body.light-mode #page-inbounds{--ki-copy:#007754;--ki-sub:#7235bd;--ki-qr:#0066a
           </select>
         </div>
       </div>
-    </div>
-    <div class="fg" style="opacity:.6">
-      <label class="fl" data-en="Port" data-fa="پورت">Port</label>
-      <input class="fi" value="443" readonly style="cursor:not-allowed">
-    </div>
-    <button class="btn btn-gold" onclick="createLink()" style="width:100%;justify-content:center;margin-top:12px;padding:12px" data-en="CREATE" data-fa="ایجاد">CREATE</button>
-  </div>
+<label><span data-fa="پورت" data-en="Port">پورت</span><input id="port" value="443" readonly></label>
+<div class="ka-extra">
+        <input type="checkbox" id="n_external_enabled" style="width:16px;height:16px;accent-color:var(--gold)" onchange="toggleExternalBox('n')">
+        <label for="n_external_enabled" style="font-weight:700;cursor:pointer" data-en="Add External Config" data-fa="کانفیگ خارجی اضافه کن">کانفیگ خارجی اضافه کن</label>
+      </div>
+      <div id="n_external_box" style="display:none">
+        <label class="fl" data-en="External Config (vless:// or trojan://)" data-fa="کانفیگ خارجی (vless:// یا trojan://)">کانفیگ خارجی</label>
+        <textarea class="fi" id="n_external_config" rows="8" placeholder="vless://... (هر خط یکی)" style="resize:vertical;font-family:monospace;font-size:11px;width:100%;min-height:160px"></textarea>
+      </div>
+<label for="nc" data-fa="انتخاب سریع سقف آی‌پی" data-en="Quick IP limit">انتخاب سریع سقف آی‌پی</label>
+      <div class="ip-picks" dir="ltr"><button type="button" data-cap="1" aria-pressed="false">1</button><button type="button" data-cap="2" aria-pressed="false">2</button><button type="button" data-cap="3" aria-pressed="false">3</button><button type="button" data-cap="4" aria-pressed="false">4</button><button type="button" data-cap="5" aria-pressed="false">5</button><button type="button" data-cap="0" aria-pressed="false">∞</button></div>
+</div></section>
+<aside><div class="inner"><div class="art"><span class="brand">KARASU</span><span class="live"><span data-fa="پیش‌نمایش زنده" data-en="Live preview">پیش‌نمایش زنده</span></span>
+<svg viewBox="0 0 300 176" aria-hidden="true">
+<defs>
+<linearGradient id="wave"><stop stop-color="#9d67ff"/><stop offset=".25" stop-color="#c6a4ff"/><stop offset=".5" stop-color="#6a3aba" stop-opacity=".04"/><stop offset=".78" stop-color="#9d70fe"/><stop offset="1" stop-color="#c49aff"/></linearGradient>
+<linearGradient id="feather" x2=".8" y2="1"><stop stop-color="#faf0ff"/><stop offset=".42" stop-color="#cca8ff"/><stop offset="1" stop-color="#693ae0"/></linearGradient>
+<pattern id="dots" width="11" height="11" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".65" fill="#d7acf9" opacity=".2"/></pattern></defs>
+<rect y="35" width="300" height="122" fill="url(#dots)"/>
+<g fill="none" stroke="url(#wave)" stroke-width=".65"><path opacity="0.19" d="M-5 56 C50 142.0 72 154 146 102 S245 22 305 92"/><path opacity="0.21" d="M-5 59 C50 143.3 72 150 146 102 S245 28 305 94"/><path opacity="0.24" d="M-5 62 C50 144.6 72 146 146 102 S245 34 305 96"/><path opacity="0.26" d="M-5 65 C50 145.9 72 142 146 102 S245 40 305 98"/><path opacity="0.29" d="M-5 68 C50 147.2 72 138 146 102 S245 46 305 100"/><path opacity="0.31" d="M-5 71 C50 148.5 72 134 146 102 S245 52 305 102"/><path opacity="0.33" d="M-5 74 C50 149.8 72 130 146 102 S245 58 305 104"/><path opacity="0.36" d="M-5 77 C50 151.1 72 126 146 102 S245 64 305 106"/><path opacity="0.38" d="M-5 80 C50 152.4 72 122 146 102 S245 70 305 108"/><path opacity="0.41" d="M-5 83 C50 153.7 72 118 146 102 S245 76 305 110"/><path opacity="0.43" d="M-5 86 C50 155.0 72 114 146 102 S245 82 305 112"/><path opacity="0.45" d="M-5 89 C50 156.3 72 110 146 102 S245 88 305 114"/><path opacity="0.48" d="M-5 92 C50 157.6 72 106 146 102 S245 94 305 116"/><path opacity="0.50" d="M-5 95 C50 158.9 72 102 146 102 S245 100 305 118"/><path opacity="0.53" d="M-5 98 C50 160.2 72 98 146 102 S245 106 305 120"/><path opacity="0.55" d="M-5 101 C50 161.5 72 94 146 102 S245 112 305 122"/><path opacity="0.57" d="M-5 104 C50 162.8 72 90 146 102 S245 118 305 124"/><path opacity="0.60" d="M-5 107 C50 164.1 72 86 146 102 S245 124 305 126"/><path opacity="0.62" d="M-5 110 C50 165.4 72 82 146 102 S245 130 305 128"/><path opacity="0.65" d="M-5 113 C50 166.7 72 78 146 102 S245 136 305 130"/><path opacity="0.67" d="M-5 116 C50 168.0 72 74 146 102 S245 142 305 132"/></g>
+<g fill="none" stroke="#b381ff" stroke-width=".8"><circle cx="150" cy="95" r="68" opacity=".34" stroke-dasharray="1 4"/><circle cx="150" cy="95" r="60" opacity=".44"/><path d="M94 73A60 60 0 0 1 143 35M206 117A60 60 0 0 1 157 155" stroke="#dabaff" stroke-width="1.5"/></g>
+<g fill="#e5ceff"><circle cx="94" cy="73" r="2.3"/><circle cx="206" cy="117" r="2.3"/></g>
+<g transform="translate(1 0)">
+<path fill="#110d21" stroke="#b488ff" stroke-width=".8" d="M101 134L116 98 127 74 143 61 162 60 179 73Q201 78 203 93L180 89 165 97 157 120 130 142 136 123 113 138 120 118Z"/>
+<path fill="url(#feather)" d="M101 134L116 98 127 74 143 61 162 60 179 73 153 71 131 91Z"/>
+<path fill="#f2e5ff" d="M127 74L143 61 162 60 142 67 116 98Z"/>
+<path fill="#8651d4" d="M131 91L153 71 137 95 113 138 120 111Z"/>
+<path fill="url(#feather)" d="M113 138L137 95 158 84 142 111Z"/>
+<path fill="#573895" d="M130 142L142 111 158 84 165 97 157 120Z"/>
+<path fill="#b78cff" d="M130 142L156 103 149 124Z"/>
+<path fill="#8756e1" d="M153 71L179 73 163 77 142 79Z"/>
+<path fill="#d2afff" d="M179 73Q201 78 203 93L183 83 170 82Z"/>
+<path fill="#7e55bb" d="M170 84L183 85 201 92 180 89 165 97Z"/>
+<path fill="white" d="M151 80L165 78 158 83Z"/></g></svg>
+<div class="name" id="nickname" dir="auto"></div><span id="modes" dir="ltr"></span></div><div class="stats" aria-live="polite"><div class="row"><small><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 20V4m-5 5 5-5 5 5m5-5v16m-5-5 5 5 5-5"/></svg><span data-fa="حجم ترافیک" data-en="Traffic">حجم ترافیک</span></small><b id="traffic"></b></div><div class="row"><small><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 3v4M17 3v4M3 10h18M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M8 15l3 3 5-5"/></svg><span data-fa="مدت اعتبار" data-en="Validity">مدت اعتبار</span></small><b id="duration"></b></div><div class="row"><small><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M9 3h6v6H9zM2 15h6v6H2zM16 15h6v6h-6zM12 9v3M5 15v-3h14v3"/></svg><span data-fa="آی‌پی هم‌زمان" data-en="IP limit">آی‌پی هم‌زمان</span></small><b id="limit"></b></div></div></div></aside></main>
+<footer><small><span data-fa="صفر یا خالی یعنی نامحدود" data-en="Zero or blank means unlimited">صفر یا خالی یعنی نامحدود</span></small><div><button id="cancel" type="button"><span data-fa="انصراف" data-en="Cancel">انصراف</span></button><button id="ka-create" type="button" class="primary"><span data-fa="ایجاد کلاینت" data-en="Create client">ایجاد کلاینت</span></button></div></footer>
+</div>
 </div>
 
 <div class="mo" id="mo-edit" onclick="if(event.target===this)this.classList.remove('show')">
@@ -6136,6 +6279,7 @@ function setLang(l){
     const v=el.getAttribute('data-ph-'+l);
     if(v)el.placeholder=v;
   });
+  kaUpdate();
   filterLinks();
   krShowMeters(krMeterSample);updChartColors();updChart();
 }
@@ -6529,9 +6673,9 @@ async function kiRefresh(start=false){
 function ipPick(el){
   el.closest('.ip-field').querySelectorAll('[data-cap]').forEach(b=>b.setAttribute('aria-pressed',String(el.validity.valid&&Number(el.value)===Number(b.dataset.cap))));
 }
-document.querySelectorAll('.ip-field input').forEach(el=>{
+document.querySelectorAll('.ip-field input#nc,.ip-field input#ec').forEach(el=>{
   el.addEventListener('input',()=>ipPick(el));
-  el.closest('.ip-field').querySelectorAll('[data-cap]').forEach(b=>b.addEventListener('click',()=>{el.value=b.dataset.cap;ipPick(el)}));
+  el.closest('.ip-field').querySelectorAll('[data-cap]').forEach(b=>b.addEventListener('click',()=>{el.value=b.dataset.cap;el.dispatchEvent(new Event('input',{bubbles:true}))}));
   ipPick(el);
 });
 function kiText(fa,en){return lang==='fa'?fa:en}
@@ -6576,6 +6720,7 @@ function renderLinks(links){
     if(card._data!==content){
       const focused=!!document.activeElement&&document.activeElement===card.querySelector('.toggle');
       card.firstElementChild.innerHTML=content;card._data=content;
+      kaName(card.querySelector('.ki-name'),String(l.label));
       const toggle=card.querySelector('.toggle');toggle.dataset.uid=uid;
       if(focused)toggle.focus({preventScroll:true});
     }
@@ -6616,21 +6761,95 @@ async function togLink(el){
   }catch(e){toast('Failed to toggle',true)}
 }
 
-function showAddMo(){$m('mo-add').classList.add('show')}
-function addFlag(flag){
-  const inp=$m('nl');
-  if(!inp)return;
-  let v=inp.value;
-  if(v.startsWith(flag)){
-    // اگه پرچم قبلاً هست، برش دار
-    v=v.substring(flag.length).replace(/^\s+/,'');
-  }else{
-    // اگه نیست، اضافه کن
-    v=flag+' '+v.trim();
+// The prefix is stored as Unicode in the API and drawn from local SVGs in the UI.
+const kaModal=$m('mo-add');
+const kaFlags=Array.from(kaModal.querySelectorAll('[data-flag]'));
+const kaPlans=kaModal.querySelectorAll('[data-plan]');
+const kaLimits=['nv','nd','nc'].map($m);
+let kaFlag='';
+function kaName(el,label){
+  el.textContent='';
+  const b=kaFlags.find(btn=>label.startsWith(btn.dataset.flag));
+  if(b){
+    const svg=b.querySelector('svg').cloneNode(true);
+    el.append(svg);
+    label=label.slice(b.dataset.flag.length).trimStart();
   }
-  inp.value=v;
-  inp.focus();
+  el.append(document.createTextNode(label));
 }
+function kaLabel(){
+  return (kaFlag?kaFlag+' ':'')+($m('nl').value.trim()||'New Link');
+}
+function kaTab(advanced){
+  $m('general').hidden=advanced;
+  $m('more').hidden=!advanced;
+  $m('basic').setAttribute('aria-pressed',String(!advanced));
+  $m('tech').setAttribute('aria-pressed',String(advanced));
+  kaModal.querySelector('main').scrollTop=0;
+}
+function kaUpdate(){
+  const vals=kaLimits.map(el=>Number(el.value));
+  const unit=$m('nu').value;
+  const units=[unit==='GB'?kiText('گیگ','GB'):kiText('مگ','MB'),kiText('روز','days'),kiText('آی‌پی','IP')];
+  kaPlans.forEach(btn=>btn.setAttribute('aria-pressed',String(
+    kaLimits.every(el=>el.validity.valid)&&kaLimits.some(el=>el.value!=='')&&
+    vals.join(',')===btn.dataset.plan&&(unit==='GB'||!vals[0]))));
+  kaFlags.forEach(btn=>{
+    btn.title=btn.getAttribute('data-title-'+lang);
+    btn.setAttribute('aria-label',btn.title);
+    btn.setAttribute('aria-pressed',String(btn.dataset.flag===kaFlag));
+  });
+  const prefix=$m('ka-prefix');
+  prefix.hidden=!kaFlag;
+  prefix.title=kiText('حذف پرچم','Remove flag');
+  prefix.setAttribute('aria-label',prefix.title);
+  kaName(prefix,kaFlag);
+  kaName($m('nickname'),kaLabel());
+  ['traffic','duration','limit'].forEach((id,i)=>{
+    $m(id).textContent=!kaLimits[i].validity.valid?'—':vals[i]?
+      vals[i].toLocaleString(lang==='fa'?'fa-IR':'en-US',{maximumFractionDigits:10})+' '+units[i]:
+      kiText('نامحدود','Unlimited');
+  });
+  $m('modes').textContent=[$m('n_vless_enabled').checked?'VLESS':'',
+    $m('n_trojan_enabled').checked?'Trojan':'',
+    $m('n_external_enabled').checked&&$m('n_external_config').value.trim()?'External':''].filter(Boolean).join(' + ')||'—';
+  $m('close').setAttribute('aria-label',kiText('بستن','Close'));
+}
+function showAddMo(){
+  kaModal.classList.add('show');
+  kaTab(false);kaUpdate();
+  $m('nl').focus({preventScroll:true});
+}
+function kaClose(){kaModal.classList.remove('show')}
+$m('close').onclick=$m('cancel').onclick=kaClose;
+$m('basic').onclick=()=>kaTab(false);
+$m('tech').onclick=()=>kaTab(true);
+kaModal.addEventListener('keydown',e=>{if(e.key==='Escape')kaClose()});
+kaFlags.forEach(btn=>btn.onclick=()=>{
+  kaFlag=kaFlag===btn.dataset.flag?'':btn.dataset.flag;
+  kaUpdate();$m('nl').focus({preventScroll:true});
+});
+$m('ka-prefix').onclick=()=>{kaFlag='';kaUpdate();$m('nl').focus()};
+$m('nl').addEventListener('input',e=>{
+  const b=kaFlags.find(btn=>e.target.value.startsWith(btn.dataset.flag));
+  if(b){kaFlag=b.dataset.flag;e.target.value=e.target.value.slice(kaFlag.length).trimStart()}
+});
+kaPlans.forEach(btn=>btn.onclick=()=>{
+  const values=btn.dataset.plan.split(',');
+  kaLimits.forEach((el,i)=>el.value=values[i]);
+  $m('nu').value='GB';ipPick($m('nc'));kaUpdate();
+});
+for(const proto of ['vless','trojan']){
+  $m('n_'+proto+'_enabled').onchange=()=>toggleVariantBox('n',proto);
+}
+kaModal.addEventListener('input',kaUpdate);
+kaModal.addEventListener('change',kaUpdate);
+$m('ka-create').onclick=async function(){
+  if(this.disabled)return;
+  this.disabled=true;
+  try{await createLink()}finally{this.disabled=false}
+};
+
 
 // وقتی transport یک بلاک (vless یا trojan) عوض شد، ALPN همون بلاک رو به پیش‌فرضش ببر
 const ALPN_DEFAULTS={
@@ -6666,22 +6885,26 @@ function fillVariantFields(prefix,auth,variant){
 }
 
 async function createLink(){
-  const label=$m('nl').value.trim()||'New Link';
+  const label=kaLabel();
+  if(Array.from(label).length>60){kaTab(false);toast(kiText('نام با پرچم حداکثر ۶۰ نویسه است','Maximum 60 characters including flag'),true);return}
+  for(const id of ['nv','nd','nc']){
+    if(!$m(id).checkValidity()){kaTab(false);$m(id).reportValidity();return}
+  }
   if(!label){toast('نام الزامی است',true);return}
-  if(!$m('n_vless_enabled').checked && !$m('n_trojan_enabled').checked){toast('Enable at least one protocol (VLESS or Trojan)',true);return}
+  if(!$m('n_vless_enabled').checked && !$m('n_trojan_enabled').checked){kaTab(false);toast(kiText('حداقل یک پروتکل انتخاب کن','Select at least one protocol'),true);return}
   const v=parseFloat($m('nv').value)||0;
   if(!$m('nc').reportValidity())return;
   const mc=Number($m('nc').value);
   const days=parseInt($m('nd').value)||0;
   const extEnabled=$m('n_external_enabled')?.checked;
   const extConfig=extEnabled ? ($m('n_external_config')?.value||'').trim() : '';
-  if(extConfig && !/^(vless|trojan):\/\//.test(extConfig)){toast('کانفیگ خارجی نامعتبر است',true);return}
-  const body=Object.assign({label,limit_value:v,limit_unit:'GB',max_connections:mc,days_valid:days},readVariantFields('n','vless'),readVariantFields('n','trojan'));
+  if(extConfig && !/^(vless|trojan):\/\//.test(extConfig)){kaTab(true);toast(kiText('کانفیگ خارجی نامعتبر است','Invalid external config'),true);return}
+  const body=Object.assign({label,limit_value:v,limit_unit:$m('nu').value,max_connections:mc,days_valid:days,external_config:extConfig},readVariantFields('n','vless'),readVariantFields('n','trojan'));
   try{
     const r=await fetch('/api/links',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     if(!r.ok)throw new Error();
     toast('Created');
-    $m('nl').value='';$m('nv').value='';$m('nc').value='';ipPick($m('nc'));$m('nd').value='';
+    kaFlag='';$m('nu').value='GB';$m('nl').value='';$m('nv').value='';$m('nc').value='';ipPick($m('nc'));$m('nd').value='';
     $m('n_external_enabled').checked=false;
     $m('n_external_config').value='';
     $m('n_external_box').style.display='none';
